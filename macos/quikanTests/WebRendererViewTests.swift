@@ -994,15 +994,20 @@ final class RendererScriptTests: XCTestCase {
             """
             Quikan.setTheme('github-dark', true);
             Quikan.setContent(md);
-            await new Promise(function (resolve) {
-                const timer = setInterval(function () {
-                    if (document.querySelectorAll('.mermaid svg').length >= 3) { clearInterval(timer); resolve(); }
-                }, 5);
+            // Not a timer: it can find the old diagrams still there, or wait until all are drawn.
+            const content = document.getElementById('content');
+            return await new Promise(function (resolve) {
+                let cleared = false;
+                new MutationObserver(function (_, observer) {
+                    const drawn = document.querySelectorAll('.mermaid svg').length;
+                    cleared = cleared || drawn < 12;
+                    if (!cleared || drawn < 3) { return; }
+                    observer.disconnect();
+                    const held = content.style.minHeight !== '';
+                    Quikan.scrollToAnchor('part-9');
+                    resolve([held, drawn]);
+                }).observe(content, { childList: true, subtree: true });
             });
-            const drawn = document.querySelectorAll('.mermaid svg').length;
-            const held = document.getElementById('content').style.minHeight !== '';
-            Quikan.scrollToAnchor('part-9');
-            return [held, drawn];
             """,
             arguments: ["md": markdown], in: nil, contentWorld: .page
         ) as? [Any]
