@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Blocks scripts smuggled into documents and all outbound requests. Inline style
+         stays allowed: shiki, KaTeX and Mermaid need it. External images and videos
+         still load. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' quikan-local: data: blob: http: https:; media-src 'self' quikan-local: http: https:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>quikan</title>
+
+    <link rel="stylesheet" href="vendor/katex.min.css">
+    <link rel="stylesheet" href="quikan-base.css">
+    <link rel="stylesheet" href="themes/github-light.css" id="theme-css">
+
+    <!-- marked, the parts in js/ and quikan.js load synchronously: first paint and theme
+         selection need them. katex, gemoji and purify are deferred and still run in order
+         before DOMContentLoaded. shiki and mermaid load on demand. Each part is listed after
+         the parts it needs; quikan.js comes last. -->
+    <script src="vendor/marked.min.js"></script>
+    <script defer src="vendor/katex.min.js"></script>
+    <script defer src="vendor/gemoji.js"></script>
+    <script defer src="vendor/purify.min.js"></script>
+    <!-- quikan:host-shim -->
+    <script src="js/quikan-state.js"></script>
+    <script src="js/quikan-text.js"></script>
+    <script src="js/quikan-front-matter.js"></script>
+    <script src="js/quikan-folding.js"></script>
+    <script src="js/quikan-headings.js"></script>
+    <script src="js/quikan-scroll-hold.js"></script>
+    <script src="js/quikan-reading-position.js"></script>
+    <script src="js/quikan-scroll-sync.js"></script>
+    <script src="js/quikan-tasks.js"></script>
+    <script src="js/quikan-changes.js"></script>
+    <script src="js/quikan-search.js"></script>
+    <script src="js/quikan-loaders.js"></script>
+    <script src="js/quikan-diagrams.js"></script>
+    <script src="js/quikan-local-resources.js"></script>
+    <script src="js/quikan-ext-inline.js"></script>
+    <script src="js/quikan-ext-block.js"></script>
+    <script src="js/quikan-code-blocks.js"></script>
+    <script src="js/quikan-math-stash.js"></script>
+    <script src="js/quikan-toc.js"></script>
+    <script src="js/quikan-render.js"></script>
+    <script src="js/quikan-interactions.js"></script>
+    <script src="quikan.js"></script>
+</head>
+<body>
+    <div id="content"></div>
+</body>
+</html>

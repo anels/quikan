@@ -1,0 +1,33 @@
+{
+  "description": "Search matching shared by the preview (findMatches in quikan-search.js), the Mac editor (EditorSearchController.ranges) and the Windows editor (searchPattern in text.ts). Ranges are [start, end) in UTF-16 code units. shared/renderer-e2e.js runs every case; EditorSearchControllerTests and editor.test.ts run the shared ones. Change matching on one side and a test fails until both sides and these cases agree again. Case folding beyond simple letters (ß, dotted İ) and rare whitespace (U+000B, U+0085, U+FEFF) differ between JavaScript and ICU and are deliberately not pinned.",
+  "shared": [
+    { "name": "every occurrence, any case", "text": "Hello world, hello", "query": "hello", "ranges": [[0, 5], [13, 18]] },
+    { "name": "accented letters fold case", "text": "ÉCOLE école", "query": "école", "ranges": [[0, 5], [6, 11]] },
+    { "name": "a run of spaces matches one space", "text": "a  b", "query": "a b", "ranges": [[0, 4]] },
+    { "name": "a tab matches a space", "text": "a\tb", "query": "a b", "ranges": [[0, 3]] },
+    { "name": "spaces in the query are trimmed and collapsed", "text": "foo bar", "query": "  foo   bar ", "ranges": [[0, 7]] },
+    { "name": "one line break, words wrapped", "text": "foo\nbar", "query": "foo bar", "ranges": [[0, 7]] },
+    { "name": "spaces around the line break", "text": "foo \n bar", "query": "foo bar", "ranges": [[0, 9]] },
+    { "name": "a Windows line break", "text": "foo\r\nbar", "query": "foo bar", "ranges": [[0, 8]] },
+    { "name": "never across a blank line", "text": "foo\n\nbar", "query": "foo bar", "ranges": [] },
+    { "name": "one CR line break", "text": "foo\rbar", "query": "foo bar", "ranges": [[0, 7]] },
+    { "name": "never across a CR blank line", "text": "foo\r\rbar", "query": "foo bar", "ranges": [] },
+    { "name": "never across a CRLF blank line", "text": "foo\r\n\r\nbar", "query": "foo bar", "ranges": [] },
+    { "name": "never across a mixed blank line", "text": "foo\r\n\rbar", "query": "foo bar", "ranges": [] },
+    { "name": "combining mark after flexible whitespace", "text": "x a  \u0301b y", "query": "a \u0301b", "ranges": [[2, 7]] },
+    { "name": "variation selector after flexible whitespace", "text": "x a  \ufe0fb y", "query": "a \ufe0fb", "ranges": [[2, 7]] },
+    { "name": "joiner after flexible whitespace", "text": "x a  \u200db y", "query": "a \u200db", "ranges": [[2, 7]] },
+    { "name": "regex characters are literal", "text": "a.b axb", "query": "a.b", "ranges": [[0, 3]] },
+    { "name": "matches do not overlap", "text": "aaa", "query": "aa", "ranges": [[0, 2]] },
+    { "name": "offsets count UTF-16 units around emoji", "text": "😀 smile 😀 smile", "query": "smile", "ranges": [[3, 8], [12, 17]] },
+    { "name": "Chinese text", "text": "快瞰 快瞰", "query": "瞰", "ranges": [[1, 2], [4, 5]] },
+    { "name": "letters beyond the BMP fold case", "text": "\ud801\udc00 \ud801\udc28", "query": "\ud801\udc28", "ranges": [[0, 2], [3, 5]] },
+    { "name": "a tab or line break in the query matches a space", "text": "foo bar", "query": "foo\t\nbar", "ranges": [[0, 7]] },
+    { "name": "a blank query finds nothing", "text": "a  b", "query": "  ", "ranges": [] },
+    { "name": "no match", "text": "quikan", "query": "kwik", "ranges": [] }
+  ],
+  "jsOnly": [
+    { "name": "never across a block boundary", "text": "end\u0000start", "query": "end start", "ranges": [] },
+    { "name": "spaces next to a block boundary", "text": "end \u0000 start", "query": "end start", "ranges": [] }
+  ]
+}

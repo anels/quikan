@@ -1,0 +1,71 @@
+name: "CodeQL"
+
+on:
+    push:
+        branches: ["main"]
+    pull_request:
+        branches: ["main"]
+    schedule:
+        - cron: "17 3 * * 1"
+
+# A newer push to a pull request cancels its older run. Every other run, the
+# weekly one included, gets a group of its own, so none drops another.
+concurrency:
+    group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+    cancel-in-progress: true
+
+jobs:
+    analyze:
+        name: Analyze (${{ matrix.language }})
+        # The Rust host is built for Windows: much of it is cfg(windows).
+        runs-on: ${{ (matrix.language == 'swift' && 'macos-15') || (matrix.language == 'rust' && 'windows-latest') || 'ubuntu-latest' }}
+        timeout-minutes: 60
+        permissions:
+            security-events: write
+            packages: read
+            actions: read
+            contents: read
+
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - language: javascript-typescript
+                      build-mode: none
+                    - language: rust
+                      build-mode: none
+                    - language: swift
+                      build-mode: manual
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Initialize CodeQL
+              uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+              with:
+                  languages: ${{ matrix.language }}
+                  build-mode: ${{ matrix.build-mode }}
+                  # Third-party minified code: its alerts are not ours to fix.
+                  config: |
+                      paths-ignore:
+                          - shared/Web/vendor
+
+            - name: Build (Swift)
+              if: matrix.build-mode == 'manual'
+              run: |
+                  xcodebuild build \
+                      -project macos/quikan.xcodeproj \
+                      -scheme quikan \
+                      -configuration Debug \
+                      -destination 'platform=macOS' \
+                      CODE_SIGNING_REQUIRED=NO \
+                      CODE_SIGNING_ALLOWED=NO \
+                      COMPILATION_CACHE_ENABLE_CACHING=NO \
+                      SWIFT_ENABLE_COMPILE_CACHE=NO \
+                      SWIFT_USE_INTEGRATED_DRIVER=NO
+
+            - name: Perform CodeQL Analysis
+              uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+              with:
+                  category: "/language:${{ matrix.language }}"

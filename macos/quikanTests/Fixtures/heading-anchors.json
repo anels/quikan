@@ -1,0 +1,15 @@
+{
+  "description": "Heading anchor vectors for the renderer. shared/renderer-e2e.js renders each markdown with quikan.js and compares the anchors. Change a rule in quikan-text.js and the test fails until the vectors and the rule agree again.",
+  "cases": [
+    { "name": "plain words", "markdown": "# Hello World\n", "anchors": ["hello-world"] },
+    { "name": "Chinese heading", "markdown": "# 使用指南\n", "anchors": ["使用指南"] },
+    { "name": "punctuation is dropped", "markdown": "# C++ & Rust: a (short) guide!\n", "anchors": ["c-rust-a-short-guide"] },
+    { "name": "underscore and hyphen are kept", "markdown": "# snake_case-and-kebab\n", "anchors": ["snake_case-and-kebab"] },
+    { "name": "digits and CJK", "markdown": "# 版本 2.0 发布\n", "anchors": ["版本-20-发布"] },
+    { "name": "emphasis and link text count", "markdown": "# A *fine* [guide](https://example.com)\n", "anchors": ["a-fine-guide"] },
+    { "name": "code span text counts", "markdown": "# Use `npm ci` here\n", "anchors": ["use-npm-ci-here"] },
+    { "name": "edge hyphens are trimmed", "markdown": "# - dash -\n", "anchors": ["dash"] },
+    { "name": "a repeated heading gets a number", "markdown": "# Same\n\n## Same\n\n### Same\n", "anchors": ["same", "same-1", "same-2"] },
+    { "name": "a punctuation-only heading gets a generated anchor", "markdown": "# Intro\n\n## !!!\n", "anchors": ["intro", "heading-2"] }
+  ]
+}

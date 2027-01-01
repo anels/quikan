@@ -1,0 +1,29 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "npm"
+    directory: "/windows"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "npm"
+    directory: "/shared"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # Version 13 drops math and the ELK layout.
+      - dependency-name: "mermaid"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "cargo"
+    directory: "/windows/src-tauri"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # These two follow the version that wry uses.
+      - dependency-name: "webview2-com"
+      - dependency-name: "windows-core"

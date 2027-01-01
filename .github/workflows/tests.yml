@@ -1,0 +1,112 @@
+name: "Unit tests"
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run. Every other run gets a
+# group of its own: a group keeps only one waiting run, so sharing one would
+# drop a commit's result on main when pushes queue up.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: xcodebuild test (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # xcode-27 is the hosted image with the toolchain in use; it runs on
+        # macOS 27, so the macOS 26+ checks run there too.
+        runner: [macos-15, xcode-27]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      # xcodebuild hands this to the tests as CI: a skip that hides a check
+      # fails there instead.
+      TEST_RUNNER_CI: "true"
+      # A fixed XcodeGen release, checked against its hash, so a new release
+      # cannot change the generated project between two runs of one commit.
+      XCODEGEN_VERSION: "2.49.1"
+      XCODEGEN_SHA256: "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL -o xcodegen.zip \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          echo "${XCODEGEN_SHA256}  xcodegen.zip" | shasum -a 256 -c -
+          unzip -q xcodegen.zip -d "${RUNNER_TEMP}"
+          echo "${RUNNER_TEMP}/xcodegen/bin" >> "${GITHUB_PATH}"
+      - name: Regenerate the Xcode project
+        # project.yml is the source of truth; quikan.xcodeproj is committed for
+        # convenience but CI must never build from a stale copy.
+        run: |
+          cd macos
+          git ls-files --error-unmatch -- quikan.xcodeproj/project.pbxproj
+          xcodegen generate
+          git diff --exit-code -- quikan.xcodeproj/project.pbxproj
+      - name: Run unit tests
+        run: |
+          xcodebuild test \
+            -project macos/quikan.xcodeproj \
+            -scheme quikan \
+            -destination 'platform=macOS' \
+            -derivedDataPath macos/build
+
+  # The renderer suite runs the web code in jsdom and needs no Xcode, so it
+  # runs on its own cheaper runner and still reports when the Swift tests fail.
+  renderer-e2e:
+    name: renderer e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: shared/package-lock.json
+      - run: npm ci --engine-strict --prefix shared
+      - run: npm run lint --prefix shared
+      - run: node shared/renderer-e2e.js
+      - name: Check the demo page in Chrome
+        run: node shared/demo-e2e.mjs
+
+  # Both apps ship the vendored libraries, so their versions and license texts in
+  # THIRD_PARTY_NOTICES.md have to change in the same pull request, and the
+  # versions listed there have to be the ones in vendor/.
+  vendor-notices:
+    name: vendor notices
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: shared/package-lock.json
+      - run: npm ci --engine-strict --prefix shared
+      - name: vendor/ matches the pinned packages and THIRD_PARTY_NOTICES.md
+        run: node shared/check-vendor-notices.js
+      - name: The strings both apps share are the same in both
+        run: node scripts/check-strings.js
+      - name: Vendored library changes update THIRD_PARTY_NOTICES.md
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed="$(git diff --name-only "${BASE_SHA}...HEAD")"
+          if grep -q '^shared/Web/vendor/' <<<"${changed}" \
+            && ! grep -qx 'THIRD_PARTY_NOTICES.md' <<<"${changed}"; then
+            echo "::error::shared/Web/vendor/ changed without THIRD_PARTY_NOTICES.md"
+            exit 1
+          fi

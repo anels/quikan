@@ -1,0 +1,310 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>quikan</title>
+</head>
+<body>
+  <header id="toolbar">
+    <div class="toolbar-group">
+      <button id="sidebarToggle" class="icon-button" data-i18n-title="toggleSidebar">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6.5 3v10"/></svg>
+      </button>
+      <button id="back" class="icon-button" data-i18n-title="goBack" disabled>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8H3.5M7.5 4l-4 4 4 4"/></svg>
+      </button>
+      <button id="forward" class="icon-button" data-i18n-title="goForward" disabled>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4"/></svg>
+      </button>
+      <button id="new" class="icon-button" data-i18n-title="newFile">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>
+      </button>
+      <button id="open" class="icon-button" data-i18n-title="openFile">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5H9l3 3v7a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M9 2.5v3h3M5.7 8.5h4M5.7 11h4"/></svg>
+      </button>
+      <button id="openFolder" class="icon-button" data-i18n-title="openFolder">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h2.6l1.4 1.6h5A1.5 1.5 0 0 1 14 7.1v4.4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/></svg>
+      </button>
+    </div>
+
+    <span id="title"></span>
+
+    <div class="toolbar-group toolbar-right">
+      <button id="edit" class="icon-button" data-i18n-title="toggleEditor" aria-pressed="false" data-needs-document disabled>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11.3 2.5 13.5 4.7 5.8 12.4l-3 .8.8-3z"/></svg>
+      </button>
+      <button id="save" class="icon-button" data-i18n-title="save" disabled>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5H11L13.5 5v7.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z"/><path d="M5.5 2.5V6h4.5V2.5M5 13.5V9.5h6v4"/></svg>
+      </button>
+
+      <div class="segmented">
+        <button id="smaller" class="segment" data-i18n-title="decreaseFont">−</button>
+        <button id="fontSizeValue" class="segment segment-value" data-i18n-title="resetFont">16</button>
+        <button id="larger" class="segment" data-i18n-title="increaseFont">+</button>
+      </div>
+
+      <div class="menu-holder">
+        <button id="themeButton" class="icon-button" data-i18n-title="theme">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 1 0 0 11c1 0 1.4-.7 1.4-1.4 0-.4-.2-.7-.4-1-.2-.2-.4-.5-.4-.9 0-.7.6-1.2 1.3-1.2h1.2A3.4 3.4 0 0 0 13.5 5.6C12.6 3.7 10.5 2.5 8 2.5Z"/><circle class="dot" cx="5.6" cy="7" r=".9"/><circle class="dot" cx="7.3" cy="5.1" r=".9"/><circle class="dot" cx="9.6" cy="5.7" r=".9"/></svg>
+        </button>
+        <div id="themeMenu" class="menu" hidden></div>
+      </div>
+
+      <div class="menu-holder">
+        <button id="exportButton" class="icon-button" data-i18n-title="export" data-needs-document disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5 5l3-3 3 3M3 11.5v1A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5v-1"/></svg>
+        </button>
+        <div id="exportMenu" class="menu" hidden></div>
+      </div>
+
+      <div class="menu-holder">
+        <button id="appMenuButton" class="icon-button" data-i18n-title="appMenu">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle class="dot" cx="3.5" cy="8" r=".9"/><circle class="dot" cx="8" cy="8" r=".9"/><circle class="dot" cx="12.5" cy="8" r=".9"/></svg>
+        </button>
+        <div id="appMenu" class="menu" hidden>
+          <button id="menuPalette" data-i18n="commandPalette"></button>
+          <button id="menuFind" data-i18n="find" data-needs-document disabled></button>
+          <button id="menuSettings" data-i18n="settings"></button>
+          <div class="menu-divider"></div>
+          <button id="menuReload" data-i18n="reloadDocument" data-needs-document disabled></button>
+          <button id="menuDuplicate" data-i18n="duplicate" data-needs-document disabled></button>
+          <button id="menuRename" data-i18n="renameFile" data-needs-file disabled></button>
+          <button id="menuMove" data-i18n="moveFile" data-needs-file disabled></button>
+          <button id="menuPrint" data-i18n="printDocument" data-needs-document disabled></button>
+          <div class="menu-divider"></div>
+          <button id="menuHelp" data-i18n="help"></button>
+          <button id="menuReleases" data-i18n="releases"></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="findbar" hidden>
+    <div class="find-row">
+      <span class="find-icon">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2"/><path d="m10.2 10.2 3.3 3.3"/></svg>
+      </span>
+      <input id="find" type="search" data-i18n-placeholder="find" autocomplete="off">
+      <div id="findTargets" class="segmented" hidden>
+        <button id="findSource" class="segment"></button>
+        <button id="findPreview" class="segment"></button>
+      </div>
+      <span id="matches" class="match-count"></span>
+      <span id="findSection" class="match-count" hidden></span>
+      <button id="findPrev" class="icon-button" data-i18n-title="previousMatch">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg>
+      </button>
+      <button id="findNext" class="icon-button" data-i18n-title="nextMatch">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.5 3.5 3.5 3.5-3.5"/></svg>
+      </button>
+      <button id="findClose" class="text-button" data-i18n="done"></button>
+    </div>
+    <div id="replacebar" class="find-row" hidden>
+      <span class="find-icon">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5h8.5M9 3l2.5 2.5L9 8M13 10.5H4.5M7 8l-2.5 2.5L7 13"/></svg>
+      </span>
+      <input id="replace" type="text" data-i18n-placeholder="replaceWith" autocomplete="off">
+      <button id="replaceOne" class="text-button" data-i18n="replace"></button>
+      <button id="replaceAll" class="text-button" data-i18n="replaceAll"></button>
+    </div>
+  </div>
+
+  <div id="banner" hidden></div>
+
+  <main>
+    <aside id="sidebar">
+      <div class="sidebar-tabs" role="tablist">
+        <button id="tabOutline" class="sidebar-tab active" role="tab" aria-controls="outlinePane" aria-selected="true" data-i18n="sidebar"></button>
+        <button id="tabFiles" class="sidebar-tab" role="tab" aria-controls="filesPane" aria-selected="false" data-i18n="files"></button>
+        <button id="tabSearch" class="sidebar-tab" role="tab" aria-controls="searchPane" aria-selected="false" data-i18n="searchTab"></button>
+      </div>
+      <section id="outlinePane" class="sidebar-pane" role="tabpanel">
+        <input id="tocFilter" type="search" data-i18n-placeholder="filterContents" autocomplete="off">
+        <nav id="toc"></nav>
+        <div id="tocEmpty" class="empty-state" data-i18n="noHeadings"></div>
+        <button id="tocFind" class="text-button" data-i18n="findInDocument" hidden></button>
+      </section>
+      <section id="filesPane" class="sidebar-pane" role="tabpanel" hidden>
+        <div id="folderHeader" class="folder-header" hidden>
+          <span id="folderName"></span>
+          <button id="closeFolder" class="icon-button" data-i18n-title="closeFolder">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
+          </button>
+        </div>
+        <input id="fileFilter" type="search" data-i18n-placeholder="filterFiles" autocomplete="off" hidden>
+        <nav id="fileTree"></nav>
+        <div id="filesEmpty" class="empty-state" data-i18n="noFolder"></div>
+        <button id="filesOpen" class="text-button" data-i18n="openFolder"></button>
+        <div id="recentFolders" class="recent-folders"></div>
+      </section>
+      <section id="searchPane" class="sidebar-pane" role="tabpanel" hidden>
+        <input id="workspaceSearch" type="search" data-i18n-placeholder="searchFolder" autocomplete="off">
+        <div id="searchStatus" class="empty-state"></div>
+        <div id="searchSaved" data-i18n="savedFilesOnly" hidden></div>
+        <button id="searchOpen" class="text-button" data-i18n="openFolder"></button>
+        <nav id="searchResults"></nav>
+      </section>
+    </aside>
+    <div id="sidebarDivider" class="divider" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-title="resizeSidebar"></div>
+    <div id="documentArea">
+      <div id="editor"></div>
+      <div id="editorDivider" class="divider" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-title="resizeEditor"></div>
+      <!-- No allow-same-origin: the document's page cannot reach this window or the app. -->
+      <iframe id="preview" sandbox="allow-scripts allow-modals" allow="clipboard-write" title="preview"></iframe>
+      <div id="welcome">
+        <h1><img src="./src-tauri/icons/128x128.png" width="56" height="56" alt="quikan"></h1>
+        <p data-i18n="welcomeDescription"></p>
+        <div class="welcome-actions">
+          <button id="welcomeOpen" class="primary" data-i18n="openFile"></button>
+          <button id="welcomeNew" data-i18n="newFile"></button>
+          <button id="welcomeOpenFolder" data-i18n="openFolder"></button>
+        </div>
+        <section id="welcomeRecent" hidden>
+          <div class="recent-title" data-i18n="recentFiles"></div>
+          <div id="welcomeRecentList"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span id="stats"></span>
+    <button id="showPreview" data-i18n="showPreview" hidden></button>
+    <span id="hovered"></span>
+  </footer>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <p id="confirmFile"></p>
+      <p data-i18n="unsaved"></p>
+      <div class="dialog-actions">
+        <button value="save" data-i18n="save" autofocus></button>
+        <button value="discard" data-i18n="discard"></button>
+        <button value="cancel" data-i18n="cancel"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="rename">
+    <form method="dialog">
+      <p data-i18n="renameTitle"></p>
+      <label class="field">
+        <span data-i18n="renameMessage"></span>
+        <input id="renameName" type="text" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="dialog-actions">
+        <button id="renameCancel" value="cancel" type="button" data-i18n="cancel"></button>
+        <button id="renameOk" value="ok" data-i18n="rename"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings">
+    <div>
+      <header class="settings-header">
+        <button class="settings-tab" data-tab="general" data-i18n="general"></button>
+        <button class="settings-tab" data-tab="appearance" data-i18n="appearance"></button>
+        <button class="settings-tab" data-tab="markdown" data-i18n="markdown"></button>
+        <span class="spacer"></span>
+        <button id="settingsClose" class="icon-button" data-i18n-title="done">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
+        </button>
+      </header>
+
+      <section id="settings-general" class="settings-pane">
+        <label class="field">
+          <span data-i18n="language"></span>
+          <select id="setLanguage">
+            <option value="system" data-i18n="system"></option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+            <option value="zh-Hans">简体中文</option>
+            <option value="es">Español</option>
+            <option value="de">Deutsch</option>
+            <option value="ko">한국어</option>
+            <option value="zh-Hant">繁體中文</option>
+          </select>
+        </label>
+        <p class="note" data-i18n="restartNote"></p>
+        <label class="check"><input id="setAutoReload" type="checkbox"><span data-i18n="autoReload"></span></label>
+        <label class="check"><input id="setTrackChanges" type="checkbox"><span data-i18n="trackChanges"></span></label>
+        <p class="note" data-i18n="trackChangesNote"></p>
+        <label class="check"><input id="setReopenLast" type="checkbox"><span data-i18n="reopenLast"></span></label>
+        <label class="field">
+          <span data-i18n="paperSize"></span>
+          <select id="setPaper">
+            <option value="" data-i18n="system"></option>
+            <option value="a4">A4</option>
+            <option value="letter">Letter</option>
+            <option value="a3">A3</option>
+          </select>
+        </label>
+        <button id="defaultApps" data-i18n="defaultApps"></button>
+      </section>
+
+      <section id="settings-appearance" class="settings-pane" hidden>
+        <label class="check"><input id="setFollowSystem" type="checkbox"><span data-i18n="followSystemAppearance"></span></label>
+        <div id="lightDark">
+          <label class="field"><span data-i18n="lightTheme"></span><select id="setLightTheme"></select></label>
+          <label class="field"><span data-i18n="darkTheme"></span><select id="setDarkTheme"></select></label>
+        </div>
+        <label class="field" id="fixedThemeRow" hidden><span data-i18n="theme"></span><select id="setTheme"></select></label>
+        <label class="field">
+          <span data-i18n="fontSize"></span>
+          <input id="setFontSize" type="range" min="10" max="32" step="1">
+          <span id="setFontSizeValue" class="mono"></span>
+        </label>
+        <label class="field">
+          <span data-i18n="pageWidth"></span>
+          <input id="setPageWidth" type="range" min="480" max="1400" step="20">
+          <span id="setPageWidthValue" class="mono"></span>
+        </label>
+        <label class="check"><input id="setPageWidthUnlimited" type="checkbox"><span data-i18n="unlimitedWidth"></span></label>
+
+        <div class="field-group">
+          <span class="group-title" data-i18n="fonts"></span>
+          <label class="field">
+            <span data-i18n="bodyFont"></span>
+            <select id="setBodyFont"></select>
+          </label>
+          <label class="field">
+            <span data-i18n="headingFont"></span>
+            <select id="setHeadingFont"></select>
+          </label>
+          <label class="field">
+            <span data-i18n="codeFont"></span>
+            <select id="setCodeFont"></select>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button id="revertAppearance" data-i18n="revertAppearance"></button>
+        </div>
+      </section>
+
+      <section id="settings-markdown" class="settings-pane" hidden>
+        <label class="check"><input id="setMathBrackets" type="checkbox"><span data-i18n="mathBrackets"></span></label>
+        <p class="note" data-i18n="mathBracketsNote"></p>
+        <label class="check"><input id="setFrontMatter" type="checkbox"><span data-i18n="frontMatter"></span></label>
+        <p class="note" data-i18n="frontMatterNote"></p>
+      </section>
+    </div>
+  </dialog>
+
+  <div id="paletteOverlay" class="overlay" hidden>
+    <div class="palette" role="dialog" aria-modal="true">
+      <input id="paletteInput" type="text" data-i18n-placeholder="commandPalette" autocomplete="off">
+      <ul id="paletteList" role="listbox"></ul>
+    </div>
+  </div>
+
+  <div id="quickOpenOverlay" class="overlay" hidden>
+    <div class="palette" role="dialog" aria-modal="true">
+      <input id="quickOpenInput" type="text" data-i18n-placeholder="quickOpen" autocomplete="off">
+      <ul id="quickOpenList" role="listbox"></ul>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

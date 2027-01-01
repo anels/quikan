@@ -1,0 +1,46 @@
+[package]
+name = "quikan-desktop"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "quikan Markdown reader for Windows"
+
+[lib]
+name = "quikan_desktop_lib"
+
+[[bin]]
+name = "quikan"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+base64 = "0.23"
+notify = "8"
+include_dir = "0.7"
+percent-encoding = "2"
+dunce = "1"
+tempfile = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+# The version wry uses: its web view types must be the same ones.
+webview2-com = "0.39"
+# Its string and interface types, in the version webview2-com is built on.
+windows-core = "0.62"
+windows = { version = "0.62", features = ["Win32_Graphics_DirectWrite"] }
+windows-sys = { version = "0.61", features = ["Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Shutdown", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+# Lets a test start the app without its pages.
+tauri = { version = "2", features = ["test"] }
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

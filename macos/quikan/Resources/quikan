@@ -1,0 +1,23 @@
+#!/bin/zsh -f
+# Resolve the symlink on PATH back to this copy of quikan.app.
+app=${0:A:h:h:h}
+files=()
+for file in "$@"; do
+    if [[ ! -f "$file" && ! -d "$file" ]]; then
+        locale=${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}
+        case "$locale" in
+            zh[-_](TW|HK|MO|Hant)*) lang=zh-Hant ;;
+            zh*) lang=zh-Hans ;;
+            de*|es*|ja*|ko*) lang=${locale[1,2]} ;;
+            *) lang=en ;;
+        esac
+        strings="$app/Contents/Resources/$lang.lproj/Localizable.strings"
+        message=$(/usr/bin/plutil -extract cli_not_file_or_folder raw -o - "$strings")
+        print -ru2 -- "quikan: $message: $file"
+        exit 1
+    fi
+    # Keep relative names such as --args from becoming options to open.
+    [[ "$file" == /* ]] || file="./$file"
+    files+=("$file")
+done
+exec open -a "$app" "${files[@]}"

@@ -1,0 +1,16 @@
+{
+  "description": "Ranking shared by filterFiles in windows/src/workspace.ts and FolderIndex.ranked on the Mac: the letters of the query in order anywhere in the path; names that start with it, then names that contain it, then the rest; equal ones by path. workspace.test.ts and FolderIndexTests run every case. The order of names with accents or punctuation follows the system language and is deliberately not pinned.",
+  "cases": [
+    { "name": "no query keeps the order of the list", "query": "  ", "files": ["b.md", "a.md"], "expected": ["b.md", "a.md"] },
+    { "name": "letters in order, any case", "query": "RDME", "files": ["index.md", "readme.md"], "expected": ["readme.md"] },
+    { "name": "letters out of order", "query": "emdaer", "files": ["readme.md"], "expected": [] },
+    { "name": "a letter asked for twice is there twice", "query": "zz", "files": ["z.md", "zaz.md"], "expected": ["zaz.md"] },
+    { "name": "the folder counts", "query": "notes/al", "files": ["alpha.md", "notes/alpha.md"], "expected": ["notes/alpha.md"] },
+    { "name": "name first, then a hit inside the name, then the folder", "query": "note", "files": ["note/zeta.md", "x/keynote.md", "zzz/notes.md"], "expected": ["zzz/notes.md", "x/keynote.md", "note/zeta.md"] },
+    { "name": "equal ones by path", "query": "x", "files": ["b/x.md", "a/x.md"], "expected": ["a/x.md", "b/x.md"] },
+    { "name": "spaces around the query", "query": " alpha ", "files": ["alpha.md"], "expected": ["alpha.md"] },
+    { "name": "a space inside the query", "query": "night sky", "files": ["Night sky.md", "nightsky.md"], "expected": ["Night sky.md"] },
+    { "name": "Chinese", "query": "星空", "files": ["笔记/夜.md", "笔记/星空.md", "星/空.md"], "expected": ["笔记/星空.md", "星/空.md"] },
+    { "name": "either small sigma", "query": "οδος", "files": ["ΟΔΟΣ.md", "ΟΔΟΣΑ.md"], "expected": ["ΟΔΟΣ.md", "ΟΔΟΣΑ.md"] }
+  ]
+}

@@ -1,0 +1,110 @@
+name: quikan
+options:
+  bundleIdPrefix: com.quikan
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "16.0"
+  generateEmptyDirectories: true
+
+packages: {}
+
+targets:
+  quikan:
+    type: application
+    productName: quikan
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: quikan
+        excludes:
+          - Resources
+        createIntermediateGroups: true
+      # The asset catalog (app icon) must be compiled by the build. Resources is
+      # excluded wholesale above, so this path is listed explicitly.
+      - path: quikan/Resources/Assets.xcassets
+    postCompileScripts:
+      - name: "Copy Web Resources"
+        # Directory timestamps miss edits to nested files, leaving stale scripts in incremental builds.
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          DEST="${BUILT_PRODUCTS_DIR}/${CONTENTS_FOLDER_PATH}/Resources"
+          mkdir -p "${DEST}"
+          # Cleared before the copy so a deleted or renamed web resource does
+          # not linger in the bundle from an incremental build.
+          rm -rf "${DEST}/Web"
+          cp -R "${SRCROOT}/../shared/Web" "${DEST}/"
+          cp -R "${SRCROOT}/quikan/en.lproj" "${DEST}/"
+          cp -R "${SRCROOT}/quikan/ja.lproj" "${DEST}/"
+          cp -R "${SRCROOT}/quikan/zh-Hans.lproj" "${DEST}/"
+          cp -R "${SRCROOT}/quikan/es.lproj" "${DEST}/"
+          cp -R "${SRCROOT}/quikan/de.lproj" "${DEST}/"
+          cp -R "${SRCROOT}/quikan/ko.lproj" "${DEST}/"
+          cp -R "${SRCROOT}/quikan/zh-Hant.lproj" "${DEST}/"
+          # Bundled libraries (Apache-2.0, EPL-2.0, ...) require shipping their full
+          # license text, so the notices file goes into the app bundle itself.
+          cp "${SRCROOT}/../THIRD_PARTY_NOTICES.md" "${DEST}/"
+          /usr/bin/install -m 755 "${SRCROOT}/quikan/Resources/quikan" "${DEST}/quikan"
+        inputFiles:
+          - $(SRCROOT)/../shared/Web
+          - $(SRCROOT)/quikan/en.lproj
+          - $(SRCROOT)/quikan/ja.lproj
+          - $(SRCROOT)/quikan/zh-Hans.lproj
+          - $(SRCROOT)/quikan/es.lproj
+          - $(SRCROOT)/quikan/de.lproj
+          - $(SRCROOT)/quikan/ko.lproj
+          - $(SRCROOT)/quikan/zh-Hant.lproj
+          - $(SRCROOT)/../THIRD_PARTY_NOTICES.md
+          - $(SRCROOT)/quikan/Resources/quikan
+        outputFiles:
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/Web
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/en.lproj
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/ja.lproj
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/zh-Hans.lproj
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/es.lproj
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/de.lproj
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/ko.lproj
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/zh-Hant.lproj
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/THIRD_PARTY_NOTICES.md
+          - $(BUILT_PRODUCTS_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/quikan
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.quikan.app
+        PRODUCT_NAME: quikan
+        PRODUCT_MODULE_NAME: Quikan
+        SWIFT_VERSION: 5.9
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGNING_ALLOWED: "YES"
+        ENABLE_HARDENED_RUNTIME: "NO"
+        CODE_SIGN_ENTITLEMENTS: quikan/quikan.entitlements
+        INFOPLIST_FILE: quikan/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    # Without the properties below, xcodegen generate overwrites this file with an
+    # empty <dict/> and the entitlements are lost at build time.
+    entitlements:
+      path: quikan/quikan.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+        com.apple.security.files.user-selected.read-write: true
+    scheme:
+      testTargets:
+        - quikanTests
+
+  quikanTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: quikanTests
+        createIntermediateGroups: true
+    dependencies:
+      - target: quikan
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.quikan.tests
+        SWIFT_VERSION: 5.9
+        MACOSX_DEPLOYMENT_TARGET: "14.0"
+        GENERATE_INFOPLIST_FILE: "YES"
+        CODE_SIGN_IDENTITY: "-"

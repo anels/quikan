@@ -1,0 +1,27 @@
+{
+  "name": "quikan-renderer-e2e",
+  "private": true,
+  "license": "MIT",
+  "description": "Dependencies of renderer-e2e.js, the jsdom suite for the renderer pipeline",
+  "scripts": {
+    "test": "node renderer-e2e.js",
+    "lint": "cd .. && eslint -c shared/eslint.config.mjs shared scripts"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "dependencies": {
+    "jsdom": "^31.3.0"
+  },
+  "devDependencies": {
+    "dompurify": "3.5.2",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "katex": "0.19.6",
+    "marked": "18.4.5",
+    "mermaid": "12.4.1",
+    "playwright-core": "1.66.1",
+    "shiki": "4.8.3"
+  }
+}

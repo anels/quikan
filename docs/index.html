@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>quikan · Read and edit local Markdown</title>
+    <meta
+      name="description"
+      content="Read local Markdown on macOS and Windows. Watch the Mac demo, try the sample note and build quikan from source."
+    />
+    <meta property="og:title" content="quikan · Read and edit local Markdown" />
+    <meta
+      property="og:description"
+      content="Try split editing, check off a task and follow links through a set of field notes."
+    />
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to content</a>
+    <header class="wrap">
+      <a class="brand" href="#main"
+        ><img width="40" height="40" src="icon.png" alt="" />quikan
+        <span lang="zh-Hans">快瞰</span></a
+      >
+      <nav aria-label="Main">
+        <a href="#demo">Demo</a>
+        <a href="#features">Try it</a>
+        <a href="#install">Build</a>
+        <a class="repo" href="https://github.com/anels/quikan"
+          >GitHub <span aria-hidden="true">↗</span></a
+        >
+      </nav>
+    </header>
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="title">
+        <div>
+          <p class="label">For macOS and Windows</p>
+          <h1 id="title">Read your<br /><em>Markdown.</em></h1>
+          <p class="intro">
+            Open a local file and use the outline to jump to a heading. Press
+            ⌘E on Mac or Ctrl+E on Windows to edit beside the live preview.
+          </p>
+          <div class="actions">
+            <a href="#demo" class="button"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+              >
+                <path fill="currentColor" d="M5 2.5v15l12-7.5z" /></svg
+              >Watch the demo</a
+            >
+            <a href="#install" class="link"
+              >Build quikan <span aria-hidden="true">↓</span></a
+            >
+          </div>
+        </div>
+        <figure>
+          <a
+            class="shot"
+            href="screenshot.png"
+            aria-label="Open the full-size quikan screenshot"
+          >
+            <img
+              width="1440"
+              height="922"
+              src="screenshot.png"
+              alt="Night sky.md in quikan on Mac with its heading outline, Markdown source and rendered page."
+            />
+          </a>
+          <figcaption>
+            <span>Split view on macOS</span>
+            <div class="themes" role="group" aria-label="Screenshot theme">
+              <button
+                type="button"
+                aria-pressed="true"
+                data-shot="screenshot.png"
+              >
+                GitHub Light
+              </button>
+              <button
+                type="button"
+                aria-pressed="false"
+                data-shot="screenshot-nord.png"
+              >
+                Nord
+              </button>
+            </div>
+          </figcaption>
+        </figure>
+      </section>
+      <section class="demo" id="demo" aria-labelledby="demo-title">
+        <div class="wrap tour">
+          <div class="guide">
+            <p class="label">Mac demo · 40 seconds · Silent</p>
+            <h2 id="demo-title">A night on the ridge</h2>
+            <p>
+              Follow a set of field notes from the first test shot to the
+              packing list. Choose a chapter to jump to that part of the video.
+            </p>
+            <ol>
+              <li>
+                <button data-start="0">
+                  <span>00:00</span>Rename a heading in split view
+                </button>
+              </li>
+              <li>
+                <button data-start="7">
+                  <span>00:07</span>Check the exposure formula
+                </button>
+              </li>
+              <li>
+                <button data-start="11">
+                  <span>00:11</span>Read the code and diagram
+                </button>
+              </li>
+              <li>
+                <button data-start="15">
+                  <span>00:15</span>Check off the headlamp
+                </button>
+              </li>
+              <li>
+                <button data-start="21">
+                  <span>00:21</span>Follow a link and go back
+                </button>
+              </li>
+              <li>
+                <button data-start="30">
+                  <span>00:30</span>Switch to Nord with ⌘K
+                </button>
+              </li>
+            </ol>
+          </div>
+          <video
+            controls
+            playsinline
+            preload="none"
+            width="1440"
+            height="922"
+            poster="video/quikan-en.jpg"
+            src="video/quikan-en.mp4"
+            aria-label="quikan on Mac, a silent walkthrough of Night sky.md"
+            aria-describedby="transcript"
+          >
+            <a href="video/quikan-en.mp4">Download the demo (MP4)</a>
+          </video>
+          <details>
+            <summary>Read the video transcript</summary>
+            <p id="transcript">
+              The Markdown source sits beside a preview of a moonlit lake.
+              The writer adds “by the lake” to
+              “Blue hour”. The outline and preview show the new heading.
+              Selecting “Camera settings” reveals the lens table and exposure
+              formula. “Star trails” shows a Python example and a flowchart.
+              Under “Packing list”, the writer checks “Red headlamp” in the
+              preview. Its Markdown changes from <code>[ ]</code> to
+              <code>[x]</code>. The writer saves, follows “Back to camera
+              settings” and uses the back arrow to return to the list. Back at
+              the top of the note, the writer presses ⌘K, types “Nord” and
+              presses Return to see the lake against a dark background.
+            </p>
+          </details>
+        </div>
+      </section>
+      <section class="wrap section reading" aria-labelledby="reading-title">
+        <div>
+          <p class="label">Reading on macOS and Windows</p>
+          <h2 id="reading-title">Find your way back</h2>
+          <p class="lead">
+            Follow the link at the end of <i>Night sky.md</i> to revisit the
+            camera settings. Press ⌘[ on Mac or Alt+← on Windows to return to
+            your field notes. Use ⌘] or Alt+→ to go forward again.
+          </p>
+          <p class="lead">
+            Close the file and reopen it at the same path to resume reading.
+            quikan remembers your place in up to 200 files on this device.
+          </p>
+          <h3>Fit the page to the window</h3>
+          <p class="lead">
+            Open <strong>Settings &gt; Appearance</strong>. Try a width of 520 px
+            for prose, then turn on <strong>Unlimited</strong> for the diagram.
+            Turn it off to restore your previous width.
+          </p>
+          <p class="lead">
+            On Mac, choose <strong>Adjust Beside Document</strong> to preview
+            fonts and page widths as you read. Changes apply to all documents.
+            <strong>Revert Appearance</strong> restores your earlier settings.
+          </p>
+        </div>
+        <a class="shot" href="appearance.png">
+          <img
+            width="500"
+            height="698"
+            src="appearance.png"
+            loading="lazy"
+            alt="Mac Appearance settings with Adjust Beside Document, Maximum Page Width at 760 px and font controls."
+          />
+        </a>
+      </section>
+      <section
+        class="wrap section"
+        id="features"
+        aria-labelledby="features-title"
+      >
+        <p class="label">Hands-on guide</p>
+        <h2 id="features-title">Try it in Night sky.md</h2>
+        <p class="lead">
+          Save <a href="example/Night%20sky.md" download>Night sky.md</a> and
+          its illustration, <a href="example/ridge.svg" download>ridge.svg</a>,
+          in the same folder. Open a copy of the note in quikan. In the repository,
+          both files are in <code>docs/example/</code>.
+        </p>
+        <div class="columns">
+          <article>
+            <h3>Find a section</h3>
+            <p>
+              Select “Star trails” in the outline. In reading view, jump down to
+              “Workflow” and back up to the Python example.
+            </p>
+            <dl>
+              <dt>Mac</dt>
+              <dd>⌥↑ / ⌥↓</dd>
+              <dt>Windows</dt>
+              <dd>Alt+↑ / Alt+↓</dd>
+            </dl>
+          </article>
+          <article>
+            <h3>Check off a task</h3>
+            <p>
+              Open the editor and choose “Packing list”. Check “Red headlamp”
+              in the preview. Look for <code>[x]</code> on its line in the
+              editor, then save the file.
+            </p>
+            <dl>
+              <dt>Mac</dt>
+              <dd>⌘E</dd>
+              <dt>Windows</dt>
+              <dd>Ctrl+E</dd>
+            </dl>
+          </article>
+          <article>
+            <h3>Share the notes</h3>
+            <p>
+              Open the command palette and search for “HTML” to save a page you
+              can open in a browser. Search for “Print” for a paper copy.
+            </p>
+            <dl>
+              <dt>Mac</dt>
+              <dd>⌘K</dd>
+              <dt>Windows</dt>
+              <dd>Ctrl+K</dd>
+            </dl>
+          </article>
+        </div>
+      </section>
+      <section class="wrap section" id="install" aria-labelledby="build-title">
+        <p class="label">Installation</p>
+        <h2 id="build-title">Build from source</h2>
+        <p class="lead">
+          Run the commands for your platform from the root of the
+          <a href="https://github.com/anels/quikan">repository</a>. The source
+          includes the preview libraries.
+        </p>
+        <div class="build">
+          <article>
+            <h3>macOS</h3>
+            <p>
+              Use macOS 14 or later, Xcode 16 or later and
+              <a href="https://github.com/yonaskolb/XcodeGen">XcodeGen</a>
+              2.49.1.
+            </p>
+            <pre><code>(cd macos &amp;&amp; xcodegen generate)
+./macos/build-dmg.sh</code></pre>
+            <p>
+              Open the disk image in <code>macos/build/</code> and drag quikan to
+              Applications. The default local build skips notarization. Once
+              installed, you can <a href="#cli">open files from Terminal</a>.
+            </p>
+          </article>
+          <article>
+            <h3>Windows</h3>
+            <p>
+              Install Rust, Visual Studio C++ Build Tools, WebView2 and a
+              <a href="https://github.com/anels/quikan#build-for-windows"
+                >supported Node.js version</a
+              >. CI uses Node.js 24. In PowerShell, build the installer.
+            </p>
+            <pre><code>cd windows
+npm ci --engine-strict
+npm run tauri build</code></pre>
+            <p>
+              Find the installer under
+              <code>src-tauri/target/release/bundle/nsis/</code>. To run from
+              source, use <code>npm run tauri dev</code>.
+            </p>
+          </article>
+        </div>
+        <a class="link" href="https://github.com/anels/quikan#readme"
+          >Full guide and shortcuts <span aria-hidden="true">↗</span></a
+        >
+      </section>
+      <section class="wrap section" id="cli" aria-labelledby="cli-title">
+        <p class="label">macOS CLI</p>
+        <h2 id="cli-title">Open files from Terminal</h2>
+        <p class="lead">
+          With <code>quikan.app</code> in <code>/Applications</code>, link the
+          bundled launcher to your personal bin directory. You only need to do
+          this once if the app stays in the same location.
+        </p>
+        <pre><code>mkdir -p "$HOME/.local/bin"
+<span>ln -s /Applications/quikan.app/<wbr>Contents/Resources/quikan "$HOME/.local/bin/quikan"</span>
+command -v quikan</code></pre>
+        <p>
+          The last command should print a path ending in
+          <code>/.local/bin/quikan</code>. If it doesn’t, add
+          <code>export PATH="$HOME/.local/bin:$PATH"</code> to
+          <code>~/.zshrc</code> and open a new Terminal window.
+        </p>
+        <div class="build">
+          <article>
+            <h3>Try it in the repository</h3>
+            <p>
+              Run these commands from the repository root. Put quotes around a
+              path that contains spaces.
+            </p>
+            <pre><code>quikan README.md
+<span>quikan "docs/example/Night sky.md"</span>
+quikan docs/example</code></pre>
+            <p>
+              The last command opens the sample folder in the sidebar.
+              Run <code>quikan</code> alone to bring the app forward.
+            </p>
+            <p>
+              The Mac launcher checks every path before opening any files. If
+              one of them does not exist, nothing is opened.
+            </p>
+          </article>
+          <a class="shot" href="welcome.png">
+            <img
+              width="900"
+              height="652"
+              src="welcome.png"
+              loading="lazy"
+              alt="The Mac welcome window offers Open File, New File and Night sky.md under Open Recent."
+            />
+          </a>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap" id="libraries">
+      <a class="brand" href="#main"
+        ><img width="32" height="32" src="icon.png" alt="" />quikan
+        <span lang="zh-Hans">快瞰</span></a
+      >
+      <a href="https://github.com/anels/quikan/blob/main/THIRD_PARTY_NOTICES.md"
+        >Libraries and licenses</a
+      >
+    </footer>
+    <script>
+      const shot = document.querySelector(".hero .shot");
+      const themes = document.querySelectorAll("[data-shot]");
+      for (const choice of themes) {
+        choice.addEventListener("click", () => {
+          shot.href = shot.querySelector("img").src = choice.dataset.shot;
+          for (const button of themes)
+            button.setAttribute("aria-pressed", String(button === choice));
+        });
+      }
+      const video = document.querySelector("video");
+      for (const chapter of document.querySelectorAll("[data-start]")) {
+        chapter.addEventListener("click", () => {
+          video.currentTime = Number(chapter.dataset.start);
+          video.scrollIntoView({ block: "nearest" });
+          video.play().catch(() => video.focus());
+        });
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "description": "Folder search shared by the Mac (EditorSearchController.expression in FolderIndex.search) and Windows (find_hits in workspace.rs). `lines` are the lines that have a hit, from 1. FolderSearchTests and cargo test run every case.",
+  "cases": [
+    { "name": "a double space in the text", "text": "foo  bar", "query": "foo bar", "lines": [1] },
+    { "name": "a tab in the text", "text": "foo\tbar", "query": "foo bar", "lines": [1] },
+    { "name": "a double space and a tab in the query", "text": "x\nfoo bar", "query": "  foo  \tbar ", "lines": [2] },
+    { "name": "one line break between the words", "text": "a\nfoo \n bar", "query": "foo bar", "lines": [2] },
+    { "name": "a Windows line break", "text": "a\r\nfoo\r\nbar", "query": "foo bar", "lines": [2] },
+    { "name": "a lone CR ends a line", "text": "a\rfoo\rbar", "query": "foo bar", "lines": [2] },
+    { "name": "never across a blank line", "text": "foo\n\nbar", "query": "foo bar", "lines": [] },
+    { "name": "never across a CR blank line", "text": "foo\r\rbar", "query": "foo bar", "lines": [] },
+    { "name": "never across a mixed blank line", "text": "foo\r\n\rbar", "query": "foo bar", "lines": [] },
+    { "name": "invalid UTF-8 is not searchable", "bytes": [102, 111, 111, 32, 98, 97, 114, 255], "query": "foo bar", "lines": [] },
+    { "name": "valid UTF-8 with a BOM is searchable", "bytes": [239, 187, 191, 229, 191, 171, 231, 158, 176], "query": "快瞰", "lines": [1] },
+    { "name": "words need whitespace between them", "text": "foobar", "query": "foo bar", "lines": [] },
+    { "name": "a later place on the line matches", "text": "foo foo bar", "query": "foo bar", "lines": [1] },
+    { "name": "matches do not overlap", "text": "a\na\na", "query": "a a", "lines": [1] },
+    { "name": "one hit for each line, any case", "text": "Foo Bar foo bar\nFOO BAR", "query": "foo bar", "lines": [1, 2] },
+    { "name": "regex characters are literal", "text": "axb\na.b", "query": "a.b", "lines": [2] }
+  ]
+}

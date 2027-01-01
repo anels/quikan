@@ -1,0 +1,787 @@
+:root {
+    --font-size: 16px;
+    --content-max-width: 860px;
+    --code-font: Menlo, "SF Mono", "JetBrains Mono", monospace;
+    --body-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --heading-font: var(--body-font);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    font-size: var(--font-size);
+    /* No scroll-behavior here: a global smooth behavior turns every
+       programmatic scroll into an animation and feeds the editor↔preview
+       sync loop. Anchor jumps pass behavior: 'smooth' explicitly. */
+}
+
+body {
+    margin: 0;
+    padding: 0 24px 48px;
+    font-family: var(--body-font);
+    line-height: 1.6;
+    word-wrap: break-word;
+    /* A thin gap between Chinese and Latin text typed without a space, and no
+       half-width indent when a line starts with a bracket or quotation mark. */
+    text-autospace: normal;
+    text-spacing-trim: trim-start;
+}
+
+/* Keeps one or two characters from ending up alone on the last line. */
+p, li {
+    text-wrap: pretty;
+}
+
+body > #content {
+    max-width: var(--content-max-width);
+    margin: 0 auto;
+    padding-top: 24px;
+}
+
+/* Skip layout and paint for blocks outside the viewport. The "auto" keyword
+   in contain-intrinsic-size keeps each block's last laid-out size, so the
+   scrollbar settles after a first pass; 8em is the cold-open guess. Mermaid
+   opts out: mermaid.run measures the SVG while drawing, and skipped content
+   has no boxes to measure. */
+#content > * {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 8em;
+}
+
+#content > .mermaid {
+    content-visibility: visible;
+}
+
+/* The search walk needs boxes for every text node, and skipped blocks have
+   none; collectVisibleText sets this for the duration of the walk. */
+#content.quikan-force-render > * {
+    content-visibility: visible;
+}
+
+@media print {
+    #content > * {
+        content-visibility: visible;
+    }
+
+    #content .quikan-fold-button {
+        display: none;
+    }
+}
+
+/* Folded sections. The search walk shows them for its duration, and a diagram
+   being drawn needs a width to measure, so its block only loses its height. */
+@media screen {
+    #content:not(.quikan-force-render) > .quikan-folded:not(.quikan-measured) {
+        display: none !important; /* a block can have a display of its own */
+    }
+
+    #content > .quikan-folded.quikan-measured {
+        height: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        visibility: hidden;
+    }
+}
+
+/* What changed since the last read: a line in the margin beside the block, and a dash there
+   where text was taken out. The line is a shadow, because content-visibility clips what a
+   block draws outside itself, but not its own shadow. The shadow that covers the rest of it is
+   1px larger all around, or a hairline shows at 125% scale. The dash has no position of its own and
+   its block none either, or a table or code that scrolls would clip it. */
+@media screen {
+    .quikan-changed {
+        box-shadow: -17px 0 0 1px var(--bg-color), -21px 0 0 var(--link-color);
+    }
+
+    #content.quikan-removed-above {
+        min-height: 1em;
+    }
+
+    #content > .quikan-removed-above, #content > .quikan-removed-below {
+        content-visibility: visible;
+    }
+
+    .quikan-removed-above::before, .quikan-removed-below::after {
+        content: "";
+        display: block;
+        position: absolute;
+        width: 12px;
+        height: 3px;
+        margin-block-start: -10px;
+        margin-inline-start: calc(-21px - var(--quikan-indent, 0px));
+        background: var(--link-color);
+    }
+
+    .quikan-removed-below::after {
+        margin-block-start: 7px;
+    }
+
+    /* The dash starts where the text does. */
+    :is(ul, ol):is(.quikan-removed-above, .quikan-removed-below) {
+        --quikan-indent: 40px;
+    }
+
+    :is(blockquote, .callout):is(.quikan-removed-above, .quikan-removed-below) {
+        --quikan-indent: 1.25em;
+    }
+
+    .quikan-toc:is(.quikan-removed-above, .quikan-removed-below) {
+        --quikan-indent: calc(3px + 1em);
+    }
+}
+
+/* High contrast themes drop shadows and backgrounds. */
+@media screen and (forced-colors: active) {
+    .quikan-changed {
+        outline: 2px solid LinkText;
+        outline-offset: 4px;
+    }
+
+    .quikan-removed-above::before, .quikan-removed-below::after {
+        forced-color-adjust: none;
+        background: LinkText;
+    }
+}
+
+/* The button stands in the margin, where content-visibility would clip it. */
+#content > .quikan-foldable {
+    position: relative;
+    content-visibility: visible;
+}
+
+.quikan-fold-button {
+    position: absolute;
+    top: 0;
+    left: -22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 1.25em;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.quikan-fold-button::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+
+.quikan-fold-button.is-folded::before {
+    transform: translateX(-2px) rotate(-45deg);
+}
+
+.quikan-foldable:hover > .quikan-fold-button,
+.quikan-fold-button.is-folded {
+    opacity: 0.6;
+}
+
+.quikan-foldable > .quikan-fold-button:is(:hover, :focus-visible) {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .quikan-fold-button {
+        opacity: 0.6;
+    }
+}
+
+h1, h2, h3, h4, h5, h6 {
+    font-family: var(--heading-font);
+    margin-top: 24px;
+    margin-bottom: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+h1 { font-size: 2em; border-bottom: 1px solid var(--border-color, #e1e4e8); padding-bottom: 0.3em; }
+h2 { font-size: 1.5em; border-bottom: 1px solid var(--border-color, #e1e4e8); padding-bottom: 0.3em; }
+h3 { font-size: 1.25em; }
+h4 { font-size: 1em; }
+h5 { font-size: 0.875em; }
+h6 { font-size: 0.85em; }
+
+code, pre {
+    font-family: var(--code-font);
+    font-size: 0.875em;
+    text-autospace: no-autospace;
+    text-spacing-trim: space-all;
+}
+
+pre {
+    padding: 16px;
+    overflow: auto;
+    border-radius: 6px;
+    line-height: 1.45;
+    margin: 0 0 16px;
+}
+
+pre code {
+    font-size: 1em;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+}
+
+code:not(pre code) {
+    padding: 0.2em 0.4em;
+    border-radius: 3px;
+}
+
+blockquote {
+    padding: 0 1em;
+    margin: 0 0 16px;
+    border-left: 0.25em solid var(--blockquote-border, #dfe2e5);
+    color: var(--blockquote-color, #6a737d);
+}
+
+.callout {
+    margin: 0 0 16px;
+    padding: 8px 1em;
+    border-left: 0.25em solid var(--callout-accent);
+    border-radius: 6px;
+    background-color: var(--callout-bg);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.callout > :first-child {
+    margin-top: 0;
+}
+
+.callout > :last-child {
+    margin-bottom: 0;
+}
+
+.callout-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+    font-weight: 600;
+    color: var(--callout-accent);
+}
+
+.callout-icon {
+    flex-shrink: 0;
+}
+
+.callout-note      { --callout-accent: #0969da; --callout-bg: rgba(9, 105, 218, 0.09); }
+.callout-tip       { --callout-accent: #1a7f37; --callout-bg: rgba(26, 127, 55, 0.09); }
+.callout-important { --callout-accent: #8250df; --callout-bg: rgba(130, 80, 223, 0.09); }
+.callout-warning   { --callout-accent: #9a6700; --callout-bg: rgba(154, 103, 0, 0.11); }
+.callout-caution   { --callout-accent: #cf222e; --callout-bg: rgba(207, 34, 46, 0.09); }
+
+/* Dark colours are for the screen; a dark theme prints in light ones (see @media print). */
+@media screen {
+    body.dark-theme .callout-note      { --callout-accent: #4493f8; --callout-bg: rgba(68, 147, 248, 0.12); }
+    body.dark-theme .callout-tip       { --callout-accent: #3fb950; --callout-bg: rgba(63, 185, 80, 0.12); }
+    body.dark-theme .callout-important { --callout-accent: #ab7df8; --callout-bg: rgba(171, 125, 248, 0.12); }
+    body.dark-theme .callout-warning   { --callout-accent: #d29922; --callout-bg: rgba(210, 153, 34, 0.13); }
+    body.dark-theme .callout-caution   { --callout-accent: #f85149; --callout-bg: rgba(248, 81, 73, 0.12); }
+}
+
+#content img {
+    cursor: zoom-in;
+}
+
+#content a img {
+    cursor: pointer;
+}
+
+.quikan-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.78);
+    cursor: zoom-out;
+}
+
+.quikan-lightbox-img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 95vw;
+    max-height: 88vh;
+    border-radius: 4px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+}
+
+.quikan-lightbox-caption {
+    max-width: 95vw;
+    margin-top: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #fff;
+    font-size: 13px;
+    opacity: 0.85;
+}
+
+.quikan-lightbox-caption:empty {
+    display: none;
+}
+
+.quikan-lightbox-close {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.quikan-lightbox-close:hover {
+    background: rgba(255, 255, 255, 0.28);
+}
+
+table {
+    border-collapse: collapse;
+    margin-bottom: 16px;
+    width: 100%;
+    overflow: auto;
+    display: block;
+}
+
+th, td {
+    padding: 6px 13px;
+    border: 1px solid var(--table-border, #dfe2e5);
+}
+
+tr:nth-child(2n) {
+    background-color: var(--table-row-alt, #f6f8fa);
+}
+
+/* Before #content, as wide as its text. */
+body > .quikan-front-matter {
+    max-width: var(--content-max-width);
+    margin: 24px auto 0;
+}
+
+.quikan-front-matter th {
+    text-align: start;
+    white-space: nowrap;
+    vertical-align: top;
+}
+
+.quikan-front-matter td {
+    width: 100%;
+    min-width: 10em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* A task's checkbox stands in for the bullet; a number stays. A task's is disabled or marked as
+   clickable, and one written as HTML can have text before it, which :first-child does not count. */
+ul > li:has(> input[type="checkbox"]:is([disabled], [data-quikan-task]):first-child),
+ul > li:has(> p:first-child > input[type="checkbox"]:is([disabled], [data-quikan-task]):first-child) {
+    list-style-type: none;
+}
+
+input[data-quikan-task] { cursor: pointer; }
+
+input[type="checkbox"] {
+    margin-right: 0.4em;
+    vertical-align: middle;
+}
+
+img {
+    max-width: 100%;
+}
+
+/* A width wins over a given height, so an image clamped by max-width keeps its
+   ratio; a height alone (a badge, an icon) is honored. :where keeps this at the
+   specificity of a plain img rule. */
+img:where(:not([height])), img:where([width]) {
+    height: auto;
+}
+
+hr {
+    border: 0;
+    border-top: 1px solid var(--border-color, #e1e4e8);
+    margin: 24px 0;
+}
+
+a {
+    color: var(--link-color, #0366d6);
+    text-decoration: none;
+}
+a:hover {
+    text-decoration: underline;
+}
+
+/* Keep superscript footnote numbers from expanding the line height */
+.footnote-ref {
+    line-height: 0;
+}
+.footnotes {
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color, #e1e4e8);
+    font-size: 0.875em;
+    color: var(--blockquote-color, #6a737d);
+}
+.footnotes li p {
+    margin: 0.25em 0;
+}
+
+.quikan-toc {
+    margin: 0 0 1.25em;
+    padding: 0.25em 1em;
+    border-left: 3px solid var(--border-color, #e1e4e8);
+    color: var(--blockquote-color, #6a737d);
+    font-size: 0.9375em;
+}
+.quikan-toc ol {
+    margin: 0.25em 0;
+    padding-left: 1.4em;
+}
+.quikan-toc li {
+    margin: 0.15em 0;
+}
+.quikan-toc a {
+    color: inherit;
+}
+.quikan-toc a:hover {
+    color: var(--link-color, #0366d6);
+}
+
+.quikan-footnote-popover {
+    position: absolute;
+    z-index: 100;
+    max-width: min(420px, calc(100vw - 16px));
+    max-height: 40vh;
+    overflow: auto;
+    padding: 4px 12px;
+    font-size: 0.875em;
+    text-align: left;
+    background: var(--bg-color, #fff);
+    color: var(--text-color, #24292e);
+    border: 1px solid var(--border-color, #e1e4e8);
+    border-radius: 6px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+.quikan-footnote-popover p {
+    margin: 0.4em 0;
+}
+
+/* The ==highlight== syntax only: search hits carry a class. */
+mark:not([class]) {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    background: rgba(255, 213, 0, 0.45);
+    color: inherit;
+    border-radius: 2px;
+    padding: 0 1px;
+}
+
+/* Line numbers on highlighted blocks of two or more lines. Generated content,
+   so copying and searching never include them. */
+.shiki code:has(> .line ~ .line) {
+    counter-reset: quikan-line;
+}
+.shiki code:has(> .line ~ .line) > .line::before {
+    counter-increment: quikan-line;
+    content: counter(quikan-line);
+    display: inline-block;
+    min-width: 2.5em;
+    margin-right: 1.2em;
+    text-align: right;
+    opacity: 0.45;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.mermaid {
+    text-align: center;
+    margin: 16px 0;
+}
+
+.mermaid-error {
+    text-align: left;
+    padding: 12px 16px;
+    border: 1px solid var(--border-color, #e1e4e8);
+    border-left: 3px solid #d04a4a;
+    border-radius: 6px;
+    background: rgba(208, 74, 74, 0.06);
+    font-family: var(--code-font);
+    font-size: 0.85em;
+}
+
+.mermaid-error-title {
+    margin: 0 0 8px;
+    font-weight: 600;
+    color: #d04a4a;
+}
+
+body.dark-theme .mermaid-error-title {
+    color: #f85149;
+}
+
+body.dark-theme .mermaid-error {
+    border-left-color: #f85149;
+}
+
+.mermaid-error-detail,
+.mermaid-error-source {
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 1em;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.mermaid-error-source {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color, #e1e4e8);
+    opacity: 0.75;
+    overflow: auto;
+    max-height: 12em;
+}
+
+/* The source scrolls on screen; paper cannot scroll, so print it whole. */
+@media print {
+    .mermaid-error-source {
+        max-height: none;
+        overflow: visible;
+    }
+}
+
+/* Shiki colours the light theme inline; only dark needs these overrides. */
+@media screen {
+    body.dark-theme .shiki-themes, body.dark-theme .shiki-themes span {
+        color: var(--shiki-dark) !important;
+        font-style: var(--shiki-dark-font-style) !important;
+        font-weight: var(--shiki-dark-font-weight) !important;
+        text-decoration: var(--shiki-dark-text-decoration) !important;
+    }
+}
+
+.code-block-wrapper {
+    position: relative;
+    margin: 0 0 16px;
+}
+.code-block-wrapper .shiki {
+    margin-bottom: 0;
+}
+.code-lang-label {
+    position: absolute;
+    top: 8px;
+    right: 44px;
+    font-family: var(--code-font);
+    font-size: 0.72em;
+    color: #888;
+    -webkit-user-select: none;
+    user-select: none;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.code-copy-button {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid rgba(128, 128, 128, 0.35);
+    border-radius: 6px;
+    background: rgba(128, 128, 128, 0.12);
+    color: #888;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+.code-block-wrapper:hover .code-copy-button,
+.code-copy-button:focus-visible {
+    opacity: 1;
+}
+.code-copy-button:hover {
+    background: rgba(128, 128, 128, 0.25);
+}
+.code-copy-button .icon-check {
+    display: none;
+}
+.code-copy-button.copied .icon-copy {
+    display: none;
+}
+.code-copy-button.copied .icon-check {
+    display: block;
+    color: #2da44e;
+}
+
+mark.quikan-search-hit {
+    background-color: rgba(255, 213, 0, 0.45);
+    color: inherit;
+    border-radius: 2px;
+}
+mark.quikan-search-hit.quikan-search-current {
+    background-color: #ff9632;
+    color: #000;
+}
+
+.quikan-flash {
+    animation: highlight-fade 2s ease-out;
+}
+
+@keyframes highlight-fade {
+    0%   { background-color: var(--highlight-bg, rgba(255, 220, 0, 0.4)); }
+    100% { background-color: transparent; }
+}
+
+@media print {
+    .quikan-lightbox, .quikan-footnote-popover { display: none !important; }
+
+    @page {
+        size: A4;
+        margin: 20mm 18mm;
+    }
+
+    html {
+        font-size: 10pt;
+        color-scheme: light !important;
+    }
+
+    /* The theme's stylesheet sets these, and the rules at the end of this file use them. */
+    body.dark-theme {
+        --bg-color: #ffffff;
+        --text-color: #24292e;
+        --link-color: #0366d6;
+        --border-color: #e1e4e8;
+        --blockquote-border: #dfe2e5;
+        --blockquote-color: #6a737d;
+        --table-border: #dfe2e5;
+        --table-row-alt: #f6f8fa;
+        --code-bg: #f6f8fa;
+        --code-inline-bg: rgba(27, 31, 35, 0.05);
+        --highlight-bg: rgba(255, 220, 0, 0.4);
+        color: #000;
+        background: #fff;
+    }
+
+    /* Mermaid bakes the dark palette into the drawing; turn it light, keeping the hues. */
+    body.dark-theme .mermaid svg {
+        filter: invert(1) hue-rotate(180deg);
+    }
+
+    body {
+        padding: 0;
+    }
+
+    body > .quikan-front-matter {
+        max-width: 100%;
+        margin: 0 0 16px;
+    }
+
+    body > #content {
+        max-width: 100%;
+        padding-top: 0;
+    }
+
+    pre, blockquote, table, figure,
+    .mermaid, .code-block-wrapper, .callout {
+        break-inside: avoid;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+        break-after: avoid;
+    }
+
+    p {
+        orphans: 3;
+        widows: 3;
+    }
+
+    /* Force page break before h1 (except the very first one) */
+    h1 + * ~ h1 {
+        break-before: page;
+    }
+
+    img {
+        break-inside: avoid;
+    }
+
+    a {
+        color: inherit;
+        text-decoration: underline;
+    }
+
+    .code-copy-button {
+        display: none;
+    }
+
+    mark.quikan-search-hit,
+    mark.quikan-search-hit.quikan-search-current {
+        background: none;
+        color: inherit;
+    }
+
+    .quikan-flash {
+        animation: none;
+    }
+}
+
+/* How a theme's colours are used; themes/ only names the colours. Last, so that these win
+   over the rules above, print's included. */
+body {
+    background-color: var(--bg-color);
+    color: var(--text-color);
+}
+
+code:not(pre code) {
+    background-color: var(--code-inline-bg);
+    color: var(--text-color);
+}
+
+pre {
+    background-color: var(--code-bg);
+}
+
+/* Shiki sets the GitHub theme's background inline; use this theme's instead. shiki-themes marks
+   our own blocks: one pasted into a document as HTML keeps the colours it came with. */
+.shiki-themes {
+    background-color: var(--shiki-bg, var(--code-bg)) !important;
+}

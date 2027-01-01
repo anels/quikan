@@ -1,0 +1,107 @@
+[
+ {
+  "name": "empty",
+  "text": "",
+  "repeat": 1,
+  "words": 0,
+  "minutes": 0
+ },
+ {
+  "name": "latin with punctuation",
+  "text": "Hello, world! Two words here.",
+  "repeat": 1,
+  "words": 5,
+  "minutes": 1
+ },
+ {
+  "name": "punctuation runs are not words",
+  "text": "one --- two -- three ... !!!",
+  "repeat": 1,
+  "words": 3,
+  "minutes": 1
+ },
+ {
+  "name": "CJK punctuation is not counted",
+  "text": "\u4f60\u597d\uff0c\u4e16\u754c\uff01\u6b22\u8fce\u56de\u6765\u3002",
+  "repeat": 1,
+  "words": 8,
+  "minutes": 1
+ },
+ {
+  "name": "mixed scripts",
+  "text": "hello \u4e16\u754c, 3 times",
+  "repeat": 1,
+  "words": 5,
+  "minutes": 1
+ },
+ {
+  "name": "CJK splits no Latin run",
+  "text": "a\u4e16b",
+  "repeat": 1,
+  "words": 2,
+  "minutes": 1
+ },
+ {
+  "name": "kana, hangul and halfwidth katakana",
+  "text": "\u3053\u3093\u306b\u3061\u306f \uc548\ub155 \uff8a\uff9b\uff70",
+  "repeat": 1,
+  "words": 10,
+  "minutes": 1
+ },
+ {
+  "name": "supplementary ideograph",
+  "text": "\ud840\udc00\ud840\udc01",
+  "repeat": 1,
+  "words": 2,
+  "minutes": 1
+ },
+ {
+  "name": "non-ASCII letters and digits",
+  "text": "caf\u00e9 na\u00efve \u216b \u00bd \u0663",
+  "repeat": 1,
+  "words": 5,
+  "minutes": 1
+ },
+ {
+  "name": "emoji are not words",
+  "text": "\ud83d\udc4d \ud83c\udf89 ok",
+  "repeat": 1,
+  "words": 1,
+  "minutes": 1
+ },
+ {
+  "name": "Unicode spaces separate",
+  "text": "a\u00a0b\u3000c\u2028d\te\r\nf",
+  "repeat": 1,
+  "words": 6,
+  "minutes": 1
+ },
+ {
+  "name": "next line U+0085 is white space",
+  "text": "a\u0085b",
+  "repeat": 1,
+  "words": 2,
+  "minutes": 1
+ },
+ {
+  "name": "byte order mark is not white space",
+  "text": "a\ufeffb",
+  "repeat": 1,
+  "words": 1,
+  "minutes": 1
+ },
+ {
+  "name": "reading time rounds up",
+  "text": "\u5b57",
+  "repeat": 301,
+  "words": 301,
+  "minutes": 2
+ },
+ {
+  "name": "both reading rates add",
+  "text": "word \u5b57\u5b57 ",
+  "repeat": 220,
+  "words": 660,
+  "minutes": 3
+ }
+]

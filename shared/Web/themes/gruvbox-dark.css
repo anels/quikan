@@ -1,0 +1,13 @@
+:root {
+    --bg-color: #282828;
+    --text-color: #ebdbb2;
+    --link-color: #83a598;
+    --border-color: #3c3836;
+    --blockquote-border: #b16286;
+    --blockquote-color: #bdae93;
+    --table-border: #3c3836;
+    --table-row-alt: #32302f;
+    --code-bg: #1d2021;
+    --code-inline-bg: rgba(60, 56, 54, 0.8);
+    --highlight-bg: rgba(215, 153, 33, 0.3);
+}

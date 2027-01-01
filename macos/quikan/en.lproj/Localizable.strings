@@ -1,0 +1,239 @@
+/* Menu - File */
+"New" = "New";
+"New File" = "New File";
+"Open…" = "Open…";
+"Open File…" = "Open File…";
+"Open Recent" = "Open Recent";
+"Open Folder…" = "Open Folder…";
+"Open Recent Folder" = "Open Recent Folder";
+"Open Quickly…" = "Open Quickly…";
+"Close Folder" = "Close Folder";
+"Clear Menu" = "Clear Menu";
+"Open" = "Open";
+"Reload" = "Reload";
+"Close" = "Close";
+"Save" = "Save";
+"Save (⌘S)" = "Save (⌘S)";
+"Open a Markdown file or drop it here" = "Open a Markdown file or drop it here";
+"Preview" = "Preview";
+"Source" = "Source";
+"Toggle Editor Mode" = "Toggle Editor Mode";
+"Toggle Editor Mode (⌘E)" = "Toggle Editor Mode (⌘E)";
+"Toggle Editor Mode (⌘E). This file is read-only and can't be edited." = "Toggle Editor Mode (⌘E). This file is read-only and can't be edited.";
+"Untitled" = "Untitled";
+
+/* Menu - View */
+"View" = "View";
+"Toggle Sidebar" = "Toggle Sidebar";
+"Find…" = "Find…";
+"Increase Font Size" = "Increase Font Size";
+"Decrease Font Size" = "Decrease Font Size";
+"Reset Font Size" = "Reset Font Size";
+"Increase Font Size (⌘+)" = "Increase Font Size (⌘+)";
+"Decrease Font Size (⌘-)" = "Decrease Font Size (⌘-)";
+"Reset Font Size (⌘0)" = "Reset Font Size (⌘0)";
+
+/* Menu - Export */
+"Export" = "Export";
+"Export or Print" = "Export or Print";
+"Export as PDF…" = "Export as PDF…";
+"Export as HTML…" = "Export as HTML…";
+"Print…" = "Print…";
+
+/* Menu - Help */
+"quikan" = "quikan";
+"cli_not_file_or_folder" = "not a file or folder";
+"quikan Help" = "quikan Help";
+"Check for Updates…" = "Check for Updates…";
+
+/* Sidebar */
+"No headings found" = "No headings found";
+"Search in folder" = "Search in folder";
+"Searching…" = "Searching…";
+"No matches" = "No matches";
+"Showing the first results" = "Showing the first results";
+"Contents" = "Contents";
+"Files" = "Files";
+"Filter files" = "Filter files";
+"No matching files" = "No matching files";
+"No Markdown files in this folder" = "No Markdown files in this folder";
+"Open a folder to browse its Markdown files" = "Open a folder to browse its Markdown files";
+"Sidebar" = "Sidebar";
+"Expanded" = "Expanded";
+"Collapsed" = "Collapsed";
+
+/* Toolbar & Search */
+"Search" = "Search";
+"Done" = "Done";
+"No Matches" = "No Matches";
+"Previous Match" = "Previous Match";
+"Next Match" = "Next Match";
+"Replace With" = "Replace With";
+"Replace" = "Replace";
+"Replace All" = "Replace All";
+
+/* Preferences */
+"Follow System Appearance" = "Follow System Appearance";
+"Light Theme" = "Light Theme";
+"Dark Theme" = "Dark Theme";
+"Use Settings Theme" = "Use Settings Theme";
+"Select Theme" = "Select Theme";
+"Theme" = "Theme";
+"Font" = "Font";
+"Size" = "Size";
+"Code Font" = "Code Font";
+"Body Font" = "Body Font";
+"Heading Font" = "Heading Font";
+"System" = "System";
+"Same as Body" = "Same as Body";
+"Appearance" = "Appearance";
+"Auto-reload file when changed on disk" = "Auto-reload file when changed on disk";
+"Editor" = "Editor";
+"General" = "General";
+"PDF" = "PDF";
+"Reopen documents from last time on launch" = "Reopen documents from last time on launch";
+"Math" = "Math";
+"Treat \\( \\) and \\[ \\] as math delimiters" = "Treat \\( \\) and \\[ \\] as math delimiters";
+"When on, paired \\( \\) and \\[ \\] are shown as math, not brackets." = "When on, paired \\( \\) and \\[ \\] are shown as math, not brackets.";
+"Show front matter" = "Show front matter";
+"The metadata at the top of a file is shown as a table above the text." = "The metadata at the top of a file is shown as a table above the text.";
+
+/* Alerts */
+"Error" = "Error";
+"OK" = "OK";
+
+/* Unsaved changes dialog */
+"unsaved_changes_title" = "Save changes to “%@”?";
+"unsaved_changes_message" = "If you continue without saving, your changes will be lost.";
+"save_button" = "Save";
+"discard_button" = "Don't Save";
+"cancel_button" = "Cancel";
+
+/* Read-only files */
+"read_only_save_failed_message" = "“%@” is read-only, so your changes weren't saved. Unlock the file in Finder or allow writing to it, then save again.";
+
+/* Preview recovery */
+"preview_error_title" = "Preview";
+"preview_crash_loop_message" = "The preview kept crashing and was reset. Use Try Again above the preview to render it again.";
+"preview_interrupted_message" = "The preview was interrupted after crashing repeatedly.";
+"preview_try_again_button" = "Try Again";
+
+/* Check for Updates */
+"update_available_title" = "quikan %@ is available";
+"update_available_message" = "You have version %@. Download the new version from the release page.";
+"update_open_release_page_button" = "Open Release Page";
+"update_later_button" = "Later";
+"up_to_date_title" = "You're up to date";
+"up_to_date_message" = "quikan %@ is the latest version.";
+"update_check_failed_title" = "Couldn't check for updates";
+"update_check_failed_message" = "Check your network connection, or see the release page for the latest version.";
+
+/* Window title - Welcome screen */
+"Welcome" = "Welcome";
+
+/* Menu - File: duplicate, rename, move */
+"Duplicate" = "Duplicate";
+"Save As…" = "Save As…";
+"Rename…" = "Rename…";
+"Move To…" = "Move To…";
+"%@ copy" = "%@ copy";
+"rename_title" = "Rename";
+"rename_message" = "Enter a new name for the file.";
+"rename_button" = "Rename";
+"move_button" = "Move";
+"rename_invalid_name" = "The name is empty or contains characters that can't be used in a file name.";
+"relocate_already_exists %@" = "An item named “%@” already exists in this location.";
+
+/* Menu - Edit > Find */
+"Find" = "Find";
+"Find and Replace…" = "Find and Replace…";
+"Find in Folder…" = "Find in Folder…";
+"Find Next" = "Find Next";
+"Find Previous" = "Find Previous";
+
+/* Preview / Save warnings */
+"preview_render_failed_format" = "Preview failed to render: %@";
+"save_conflicts_with_external_change_format" = "“%@” changed on disk since it was loaded. Nothing was saved. In the banner, keep your version and save again, or discard your edits and reload.";
+"external_change_message" = "The file changed on disk. You have unsaved changes.";
+"external_change_keep_button" = "Keep My Version";
+"external_change_reload_button" = "Discard and Reload";
+"Language" = "Language";
+"Takes effect after you quit and reopen quikan." = "Takes effect after you quit and reopen quikan.";
+/* General prefs - Default app */
+"Default App" = "Default App";
+"Set as Default Markdown App" = "Set as Default Markdown App";
+"quikan is the default app for .md and .markdown files." = "quikan is the default app for .md and .markdown files.";
+"Finder opens .md and .markdown files with the app you set here." = "Finder opens .md and .markdown files with the app you set here.";
+
+/* Status bar: the plural rules live in Localizable.stringsdict */
+
+"Documents" = "Documents";
+"Markdown" = "Markdown";
+"export_document_changed" = "The document changed during export. Try again.";
+"export_failed_message" = "Export failed.";
+"export_outline_failed_message" = "The PDF was exported, but writing its outline (bookmarks) failed.";
+"export_media_changed" = "A media file changed during export. Try again.";
+"export_media_clip_failed" = "Could not export the media time range.";
+"export_media_invalid_range" = "Invalid media time range.";
+"export_missing_resources_title" = "Export finished, but some resources could not be embedded.";
+"save_conflict_copy_format" = "Another app changed the file. Your edits were saved to “%@”.";
+"save_target_changed" = "The file link now points elsewhere. Use Save As to choose another location.";
+"save_target_open_elsewhere" = "This file is open in another window. Choose a different location to save your edits.";
+"cannot_coordinate" = "This file cannot be safely replaced. Use Save As to keep your edits.";
+"replace_existing_file_title" = "Replace this file?";
+"save_conflict_copy_failed" = "Could not save a conflict copy. Your edits are still open. Use Save As to keep them.";
+
+/* Command palette and heading navigation */
+"Command Palette…" = "Command Palette…";
+"Back" = "Back";
+"Forward" = "Forward";
+"Next Section" = "Next Section";
+"Previous Section" = "Previous Section";
+"Theme: %@" = "Theme: %@";
+"Search commands" = "Search commands";
+"No matching commands" = "No matching commands";
+"Filter contents" = "Filter contents";
+"Insert Link" = "Insert Link";
+
+"Page Width" = "Page Width";
+"%lld px" = "%lld px";
+"Unlimited" = "Unlimited";
+
+// Text the preview draws
+"renderer_mermaid_error" = "Mermaid diagram error";
+"renderer_copy" = "Copy";
+"renderer_copied" = "Copied";
+"renderer_copy_code" = "Copy code";
+"renderer_fold_section" = "Fold section";
+"renderer_unfold_section" = "Unfold section";
+"renderer_changed_block" = "Changed since you last read it";
+"renderer_removed_text" = "Text was removed here since you last read it";
+"renderer_footnotes" = "Footnotes";
+"renderer_back_to_reference" = "Back to reference {0}";
+"renderer_close" = "Close";
+"renderer_note" = "Note";
+"renderer_tip" = "Tip";
+"renderer_important" = "Important";
+"renderer_warning" = "Warning";
+"renderer_caution" = "Caution";
+"error_file_too_large" = "The file is too large to open.";
+"error_file_too_large_to_save" = "The text is too large to save.";
+"Clear Filter" = "Clear Filter";
+"No matching headings" = "No matching headings";
+"Find in Document" = "Find in Document";
+"Exported" = "Exported";
+"Show in Finder" = "Show in Finder";
+"Paper for This PDF" = "Paper for This PDF";
+"Default Paper Size" = "Default Paper Size";
+"After Closing the Last Document" = "After Closing the Last Document";
+"Show Welcome Window" = "Show Welcome Window";
+"Quit quikan" = "Quit quikan";
+"remembered_themes" = "Saved light theme %1$@ · dark theme %2$@";
+"Adjust Beside Document" = "Adjust Beside Document";
+"Changes apply to all documents." = "Changes apply to all documents.";
+"Revert Appearance" = "Revert Appearance";
+"Saved files only" = "Saved files only";
+"Maximum Page Width" = "Maximum Page Width";
+"available_width_format" = "Available width: %d px";
+"View Without Panel" = "View Without Panel";
+"Resume Adjustments" = "Resume Adjustments";

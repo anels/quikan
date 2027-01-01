@@ -1,0 +1,239 @@
+/* Menu - File */
+"New" = "新建";
+"New File" = "新建檔案";
+"Open…" = "開啟…";
+"Open File…" = "開啟檔案…";
+"Open Recent" = "開啟最近使用";
+"Open Folder…" = "開啟資料夾…";
+"Open Recent Folder" = "開啟最近的資料夾";
+"Open Quickly…" = "快速開啟…";
+"Close Folder" = "關閉資料夾";
+"Clear Menu" = "清除選單";
+"Open" = "開啟";
+"Reload" = "重新載入";
+"Close" = "關閉";
+"Save" = "儲存";
+"Save (⌘S)" = "儲存 (⌘S)";
+"Open a Markdown file or drop it here" = "開啟 Markdown 檔案，或將它拖到這裡";
+"Preview" = "預覽";
+"Source" = "原始碼";
+"Toggle Editor Mode" = "切換編輯模式";
+"Toggle Editor Mode (⌘E)" = "切換編輯模式 (⌘E)";
+"Toggle Editor Mode (⌘E). This file is read-only and can't be edited." = "切換編輯模式 (⌘E)。此檔案為只讀，無法編輯。";
+"Untitled" = "未命名";
+
+/* Menu - View */
+"View" = "顯示";
+"Toggle Sidebar" = "切換邊欄";
+"Find…" = "尋找…";
+"Increase Font Size" = "放大字型";
+"Decrease Font Size" = "縮小字型";
+"Reset Font Size" = "重置字型大小";
+"Increase Font Size (⌘+)" = "放大字型 (⌘+)";
+"Decrease Font Size (⌘-)" = "縮小字型 (⌘-)";
+"Reset Font Size (⌘0)" = "重置字型大小 (⌘0)";
+
+/* Menu - Export */
+"Export" = "匯出";
+"Export or Print" = "匯出或列印";
+"Export as PDF…" = "匯出為 PDF…";
+"Export as HTML…" = "匯出為 HTML…";
+"Print…" = "列印…";
+
+/* Menu - Help */
+"quikan" = "quikan";
+"cli_not_file_or_folder" = "不是檔案或資料夾";
+"quikan Help" = "quikan 幫助";
+"Check for Updates…" = "檢查更新…";
+
+/* Sidebar */
+"No headings found" = "未找到標題";
+"Search in folder" = "在資料夾中搜尋";
+"Searching…" = "搜尋中…";
+"No matches" = "沒有匹配";
+"Showing the first results" = "只顯示前面的結果";
+"Contents" = "目錄";
+"Files" = "檔案";
+"Filter files" = "篩選檔案";
+"No matching files" = "沒有匹配的檔案";
+"No Markdown files in this folder" = "這個資料夾裡沒有 Markdown 檔案";
+"Open a folder to browse its Markdown files" = "開啟資料夾以瀏覽其中的 Markdown 檔案";
+"Sidebar" = "邊欄";
+"Expanded" = "已展開";
+"Collapsed" = "已收合";
+
+/* Toolbar & Search */
+"Search" = "搜尋";
+"Done" = "完成";
+"No Matches" = "無匹配";
+"Previous Match" = "上一個匹配";
+"Next Match" = "下一個匹配";
+"Replace With" = "取代為";
+"Replace" = "取代";
+"Replace All" = "全部取代";
+
+/* Preferences */
+"Follow System Appearance" = "跟隨系統外觀";
+"Light Theme" = "淺色主題";
+"Dark Theme" = "深色主題";
+"Use Settings Theme" = "使用設定中的主題";
+"Select Theme" = "選擇主題";
+"Theme" = "主題";
+"Font" = "字型";
+"Size" = "大小";
+"Code Font" = "程式碼字型";
+"Body Font" = "正文字型";
+"Heading Font" = "標題字型";
+"System" = "系統";
+"Same as Body" = "與正文相同";
+"Appearance" = "外觀";
+"Auto-reload file when changed on disk" = "檔案在磁碟上被修改時自動重新載入";
+"Editor" = "編輯器";
+"General" = "通用";
+"PDF" = "PDF";
+"Reopen documents from last time on launch" = "啟動時重新開啟上次的文件";
+"Math" = "數學公式";
+"Treat \\( \\) and \\[ \\] as math delimiters" = "將 \\( \\) 和 \\[ \\] 作為數學公式分隔符";
+"When on, paired \\( \\) and \\[ \\] are shown as math, not brackets." = "開啟後，成對的 \\( \\) 和 \\[ \\] 會顯示為數學公式，而不是括號。";
+"Show front matter" = "顯示檔案開頭資訊";
+"The metadata at the top of a file is shown as a table above the text." = "檔案開頭的中繼資料會以表格形式顯示在正文上方。";
+
+/* Alerts */
+"Error" = "錯誤";
+"OK" = "好";
+
+/* Unsaved changes dialog */
+"unsaved_changes_title" = "要儲存對「%@」的更改嗎？";
+"unsaved_changes_message" = "若不儲存就繼續，更改將會遺失。";
+"save_button" = "儲存";
+"discard_button" = "不儲存";
+"cancel_button" = "取消";
+
+/* Read-only files */
+"read_only_save_failed_message" = "“%@”為只讀檔案，更改未儲存。請在 Finder 中解鎖該檔案或允許寫入，然後再次儲存。";
+
+/* Preview recovery */
+"preview_error_title" = "預覽";
+"preview_crash_loop_message" = "預覽反覆崩潰，已重置。可點選預覽上方的“重試”重新渲染。";
+"preview_interrupted_message" = "預覽因反覆崩潰而中斷。";
+"preview_try_again_button" = "重試";
+
+/* Check for Updates */
+"update_available_title" = "quikan %@ 可用";
+"update_available_message" = "你當前使用的是 %@ 版本。請前往釋出頁面下載新版本。";
+"update_open_release_page_button" = "開啟發布頁面";
+"update_later_button" = "稍後";
+"up_to_date_title" = "已是最新版本";
+"up_to_date_message" = "quikan %@ 已是最新版本。";
+"update_check_failed_title" = "無法檢查更新";
+"update_check_failed_message" = "請檢查網路連線，或前往釋出頁面檢視最新版本。";
+
+/* Window title - Welcome screen */
+"Welcome" = "歡迎";
+
+/* Menu - File: duplicate, rename, move */
+"Duplicate" = "製作副本";
+"Save As…" = "儲存為…";
+"Rename…" = "重新命名…";
+"Move To…" = "移到…";
+"%@ copy" = "%@ 副本";
+"rename_title" = "重新命名";
+"rename_message" = "請輸入新的檔名。";
+"rename_button" = "重新命名";
+"move_button" = "移動";
+"rename_invalid_name" = "名稱為空或包含不能用於檔名的字元。";
+"relocate_already_exists %@" = "此位置已存在名為“%@”的專案。";
+
+/* Menu - Edit > Find */
+"Find" = "尋找";
+"Find and Replace…" = "尋找並取代…";
+"Find in Folder…" = "在資料夾中尋找…";
+"Find Next" = "尋找下一個";
+"Find Previous" = "尋找上一個";
+
+/* Preview / Save warnings */
+"preview_render_failed_format" = "預覽渲染失敗：%@";
+"save_conflicts_with_external_change_format" = "“%@”在載入後已在磁碟上被修改，因此沒有儲存。請在橫幅中選擇保留我的版本後再次儲存，或放棄修改並重新載入。";
+"external_change_message" = "檔案在磁碟上已更改，當前有未儲存的修改。";
+"external_change_keep_button" = "保留我的版本";
+"external_change_reload_button" = "放棄並重新載入";
+"Language" = "語言";
+"Takes effect after you quit and reopen quikan." = "退出並重新開啟 quikan 後生效。";
+/* General prefs - Default app */
+"Default App" = "預設應用";
+"Set as Default Markdown App" = "設為預設 Markdown 應用";
+"quikan is the default app for .md and .markdown files." = "快瞰已是 .md 和 .markdown 檔案的預設開啟方式。";
+"Finder opens .md and .markdown files with the app you set here." = "Finder 會用這裡設定的應用開啟 .md 和 .markdown 檔案。";
+
+/* Status bar: the plural rules live in Localizable.stringsdict */
+
+"Documents" = "文稿";
+"Markdown" = "Markdown";
+"export_document_changed" = "匯出期間文件已變更，請重試。";
+"export_failed_message" = "匯出失敗。";
+"export_outline_failed_message" = "PDF 已匯出，但寫入書籤（大綱）失敗。";
+"export_media_changed" = "匯出期間媒體檔案已變更，請重試。";
+"export_media_clip_failed" = "無法匯出媒體的指定時間範圍。";
+"export_media_invalid_range" = "媒體的時間範圍無效。";
+"export_missing_resources_title" = "匯出完成，但部分資源未能內嵌。";
+"save_conflict_copy_format" = "其他程式更改了檔案。你的編輯已儲存在「%@」中。";
+"save_target_changed" = "檔案連結的目標已更改。請使用「儲存為」選擇其他位置。";
+"save_target_open_elsewhere" = "此檔案已在另一個視窗開啟。請選擇其他位置儲存編輯內容。";
+"cannot_coordinate" = "無法安全取代這個檔案。請用「另存為」保留編輯。";
+"replace_existing_file_title" = "取代這個檔案？";
+"save_conflict_copy_failed" = "無法儲存衝突副本。你的編輯仍保留在視窗中，請使用「儲存為」儲存。";
+
+/* Command palette and heading navigation */
+"Command Palette…" = "命令面板…";
+"Back" = "上一頁";
+"Forward" = "下一頁";
+"Next Section" = "下一節";
+"Previous Section" = "上一節";
+"Theme: %@" = "主題：%@";
+"Search commands" = "搜尋命令";
+"No matching commands" = "沒有匹配的命令";
+"Filter contents" = "篩選目錄";
+"Insert Link" = "插入連結";
+
+"Page Width" = "頁面寬度";
+"%lld px" = "%lld px";
+"Unlimited" = "不限寬";
+
+// Text the preview draws
+"renderer_mermaid_error" = "Mermaid 圖表錯誤";
+"renderer_copy" = "複製";
+"renderer_copied" = "已複製";
+"renderer_copy_code" = "複製程式碼";
+"renderer_fold_section" = "摺疊章節";
+"renderer_unfold_section" = "展開章節";
+"renderer_changed_block" = "上次閱讀後有變更";
+"renderer_removed_text" = "上次閱讀後，此處有內容被刪除";
+"renderer_footnotes" = "註腳";
+"renderer_back_to_reference" = "回到出處 {0}";
+"renderer_close" = "關閉";
+"renderer_note" = "備註";
+"renderer_tip" = "提示";
+"renderer_important" = "重要";
+"renderer_warning" = "警告";
+"renderer_caution" = "注意";
+"error_file_too_large" = "檔案太大，無法開啟。";
+"error_file_too_large_to_save" = "文字太大，無法儲存。";
+"Clear Filter" = "清除篩選";
+"No matching headings" = "沒有符合的標題";
+"Find in Document" = "在內文中尋找";
+"Exported" = "已輸出";
+"Show in Finder" = "在 Finder 中顯示";
+"Paper for This PDF" = "本次輸出的紙張";
+"Default Paper Size" = "預設紙張大小";
+"After Closing the Last Document" = "關閉最後一份文件時";
+"Show Welcome Window" = "顯示歡迎視窗";
+"Quit quikan" = "結束快瞰";
+"remembered_themes" = "已記住淺色 %1$@、深色 %2$@";
+"Adjust Beside Document" = "在文件旁調整外觀";
+"Changes apply to all documents." = "這些設定會套用到所有文件。";
+"Revert Appearance" = "還原調整前的外觀";
+"Saved files only" = "僅搜尋已儲存的內容";
+"Maximum Page Width" = "頁面最大寬度";
+"available_width_format" = "目前可用寬度 %d px";
+"View Without Panel" = "暫時隱藏面板";
+"Resume Adjustments" = "繼續調整外觀";

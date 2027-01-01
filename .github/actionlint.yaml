@@ -1,0 +1,4 @@
+# GitHub hosts this label (actions/runner-images), but actionlint does not list it yet.
+self-hosted-runner:
+  labels:
+    - xcode-27

@@ -1,0 +1,239 @@
+/* Menu - File */
+"New" = "새로 만들기";
+"New File" = "새 파일";
+"Open…" = "열기…";
+"Open File…" = "파일 열기…";
+"Open Recent" = "최근 항목 열기";
+"Open Folder…" = "폴더 열기…";
+"Open Recent Folder" = "최근 폴더 열기";
+"Open Quickly…" = "빠르게 열기…";
+"Close Folder" = "폴더 닫기";
+"Clear Menu" = "메뉴 지우기";
+"Open" = "열기";
+"Reload" = "다시 불러오기";
+"Close" = "닫기";
+"Save" = "저장";
+"Save (⌘S)" = "저장 (⌘S)";
+"Open a Markdown file or drop it here" = "Markdown 파일을 열거나 여기로 드래그하세요";
+"Preview" = "미리보기";
+"Source" = "원본";
+"Toggle Editor Mode" = "편집 모드 전환";
+"Toggle Editor Mode (⌘E)" = "편집 모드 전환 (⌘E)";
+"Toggle Editor Mode (⌘E). This file is read-only and can't be edited." = "편집 모드 전환 (⌘E). 이 파일은 읽기 전용이라 편집할 수 없습니다.";
+"Untitled" = "제목 없음";
+
+/* Menu - View */
+"View" = "보기";
+"Toggle Sidebar" = "사이드바 전환";
+"Find…" = "찾기…";
+"Increase Font Size" = "글자 크기 키우기";
+"Decrease Font Size" = "글자 크기 줄이기";
+"Reset Font Size" = "글자 크기 초기화";
+"Increase Font Size (⌘+)" = "글자 크기 키우기 (⌘+)";
+"Decrease Font Size (⌘-)" = "글자 크기 줄이기 (⌘-)";
+"Reset Font Size (⌘0)" = "글자 크기 초기화 (⌘0)";
+
+/* Menu - Export */
+"Export" = "내보내기";
+"Export or Print" = "내보내기 또는 인쇄";
+"Export as PDF…" = "PDF로 내보내기…";
+"Export as HTML…" = "HTML로 내보내기…";
+"Print…" = "인쇄…";
+
+/* Menu - Help */
+"quikan" = "quikan";
+"cli_not_file_or_folder" = "파일이나 폴더가 아닙니다";
+"quikan Help" = "quikan 도움말";
+"Check for Updates…" = "업데이트 확인…";
+
+/* Sidebar */
+"No headings found" = "제목을 찾을 수 없습니다";
+"Search in folder" = "폴더에서 검색";
+"Searching…" = "검색 중…";
+"No matches" = "일치 항목 없음";
+"Showing the first results" = "앞부분 결과만 표시";
+"Contents" = "목차";
+"Files" = "파일";
+"Filter files" = "파일 필터";
+"No matching files" = "일치하는 파일이 없습니다";
+"No Markdown files in this folder" = "이 폴더에 Markdown 파일이 없습니다";
+"Open a folder to browse its Markdown files" = "폴더를 열면 Markdown 파일을 볼 수 있습니다";
+"Sidebar" = "사이드바";
+"Expanded" = "펼쳐짐";
+"Collapsed" = "접힘";
+
+/* Toolbar & Search */
+"Search" = "검색";
+"Done" = "완료";
+"No Matches" = "일치 항목 없음";
+"Previous Match" = "이전 일치";
+"Next Match" = "다음 일치";
+"Replace With" = "바꿀 내용";
+"Replace" = "바꾸기";
+"Replace All" = "모두 바꾸기";
+
+/* Preferences */
+"Follow System Appearance" = "시스템 모양 따르기";
+"Light Theme" = "밝은 테마";
+"Dark Theme" = "어두운 테마";
+"Use Settings Theme" = "설정의 테마 사용";
+"Select Theme" = "테마 선택";
+"Theme" = "테마";
+"Font" = "글꼴";
+"Size" = "크기";
+"Code Font" = "코드 글꼴";
+"Body Font" = "본문 글꼴";
+"Heading Font" = "제목 글꼴";
+"System" = "시스템";
+"Same as Body" = "본문과 같음";
+"Appearance" = "모양";
+"Auto-reload file when changed on disk" = "디스크에서 파일이 바뀌면 자동으로 다시 불러오기";
+"Editor" = "편집기";
+"General" = "일반";
+"PDF" = "PDF";
+"Reopen documents from last time on launch" = "실행할 때 지난번 문서 다시 열기";
+"Math" = "수식";
+"Treat \\( \\) and \\[ \\] as math delimiters" = "\\( \\) 와 \\[ \\] 를 수식 구분자로 처리";
+"When on, paired \\( \\) and \\[ \\] are shown as math, not brackets." = "켜면 짝을 이룬 \\( \\) 와 \\[ \\] 가 괄호가 아니라 수식으로 표시됩니다.";
+"Show front matter" = "프런트 매터 표시";
+"The metadata at the top of a file is shown as a table above the text." = "파일 맨 앞의 메타데이터를 본문 위에 표로 표시합니다.";
+
+/* Alerts */
+"Error" = "오류";
+"OK" = "확인";
+
+/* Unsaved changes dialog */
+"unsaved_changes_title" = "‘%@’의 변경 사항을 저장하시겠습니까?";
+"unsaved_changes_message" = "저장하지 않고 계속하면 변경 사항이 사라집니다.";
+"save_button" = "저장";
+"discard_button" = "저장 안 함";
+"cancel_button" = "취소";
+
+/* Read-only files */
+"read_only_save_failed_message" = "\"%@\" 은(는) 읽기 전용이라 변경 사항이 저장되지 않았습니다. Finder에서 파일을 잠금 해제하거나 쓰기를 허용한 뒤 다시 저장하세요.";
+
+/* Preview recovery */
+"preview_error_title" = "미리보기";
+"preview_crash_loop_message" = "미리보기가 계속 충돌해 초기화되었습니다. 미리보기 위의 다시 시도를 눌러 다시 렌더링하세요.";
+"preview_interrupted_message" = "미리보기가 반복 충돌 후 중단되었습니다.";
+"preview_try_again_button" = "다시 시도";
+
+/* Check for Updates */
+"update_available_title" = "quikan %@ 버전을 사용할 수 있습니다";
+"update_available_message" = "%@ 버전을 사용 중입니다. 릴리스 페이지에서 새 버전을 내려받으세요.";
+"update_open_release_page_button" = "릴리스 페이지 열기";
+"update_later_button" = "나중에";
+"up_to_date_title" = "최신 버전입니다";
+"up_to_date_message" = "quikan %@ 이(가) 최신 버전입니다.";
+"update_check_failed_title" = "업데이트를 확인할 수 없습니다";
+"update_check_failed_message" = "네트워크 연결을 확인하거나 릴리스 페이지에서 최신 버전을 확인하세요.";
+
+/* Window title - Welcome screen */
+"Welcome" = "환영합니다";
+
+/* Menu - File: duplicate, rename, move */
+"Duplicate" = "복제";
+"Save As…" = "다른 이름으로 저장…";
+"Rename…" = "이름 변경…";
+"Move To…" = "이동…";
+"%@ copy" = "%@ 사본";
+"rename_title" = "이름 변경";
+"rename_message" = "파일의 새 이름을 입력하세요.";
+"rename_button" = "이름 변경";
+"move_button" = "이동";
+"rename_invalid_name" = "이름이 비어 있거나 파일 이름에 쓸 수 없는 문자가 있습니다.";
+"relocate_already_exists %@" = "이 위치에 \"%@\" 항목이 이미 있습니다.";
+
+/* Menu - Edit > Find */
+"Find" = "찾기";
+"Find and Replace…" = "찾기 및 바꾸기…";
+"Find in Folder…" = "폴더에서 찾기…";
+"Find Next" = "다음 찾기";
+"Find Previous" = "이전 찾기";
+
+/* Preview / Save warnings */
+"preview_render_failed_format" = "미리보기를 렌더링하지 못했습니다: %@";
+"save_conflicts_with_external_change_format" = "\"%@\" 이(가) 불러온 뒤 디스크에서 바뀌었습니다. 아무것도 저장되지 않았습니다. 배너에서 내 버전을 유지하고 다시 저장하거나, 편집을 버리고 다시 불러오세요.";
+"external_change_message" = "파일이 디스크에서 바뀌었습니다. 저장하지 않은 변경 사항이 있습니다.";
+"external_change_keep_button" = "내 버전 유지";
+"external_change_reload_button" = "버리고 다시 불러오기";
+"Language" = "언어";
+"Takes effect after you quit and reopen quikan." = "quikan을 종료하고 다시 열면 적용됩니다.";
+/* General prefs - Default app */
+"Default App" = "기본 앱";
+"Set as Default Markdown App" = "기본 Markdown 앱으로 설정";
+"quikan is the default app for .md and .markdown files." = "quikan은 .md 및 .markdown 파일의 기본 앱입니다.";
+"Finder opens .md and .markdown files with the app you set here." = "Finder는 여기서 설정한 앱으로 .md 및 .markdown 파일을 엽니다.";
+
+/* Status bar: the plural rules live in Localizable.stringsdict */
+
+"Documents" = "문서";
+"Markdown" = "Markdown";
+"export_document_changed" = "내보내는 동안 문서가 변경되었습니다. 다시 시도하세요.";
+"export_failed_message" = "내보내기 실패.";
+"export_outline_failed_message" = "PDF는 내보냈지만 책갈피(개요)를 쓰지 못했습니다.";
+"export_media_changed" = "내보내는 동안 미디어 파일이 변경되었습니다. 다시 시도하세요.";
+"export_media_clip_failed" = "미디어의 지정된 시간 구간을 내보낼 수 없습니다.";
+"export_media_invalid_range" = "미디어의 시간 구간이 유효하지 않습니다.";
+"export_missing_resources_title" = "내보내기는 끝났지만 일부 리소스를 포함하지 못했습니다.";
+"save_conflict_copy_format" = "다른 앱이 파일을 변경했습니다. 변경 사항은 “%@”에 저장되었습니다.";
+"save_target_changed" = "파일 링크의 대상이 변경되었습니다. “다른 이름으로 저장”을 사용해 다른 위치를 선택하세요.";
+"save_target_open_elsewhere" = "이 파일은 다른 윈도우에서 열려 있습니다. 편집 내용을 저장할 다른 위치를 선택하세요.";
+"cannot_coordinate" = "이 파일을 안전하게 바꿀 수 없습니다. 변경 사항을 보관하려면 ‘다른 이름으로 저장’을 사용하세요.";
+"replace_existing_file_title" = "이 파일을 바꾸시겠습니까?";
+"save_conflict_copy_failed" = "충돌 사본을 저장할 수 없습니다. 편집 내용은 창에 남아 있습니다. “다른 이름으로 저장”을 사용하세요.";
+
+/* Command palette and heading navigation */
+"Command Palette…" = "명령 팔레트…";
+"Back" = "뒤로";
+"Forward" = "앞으로";
+"Next Section" = "다음 섹션";
+"Previous Section" = "이전 섹션";
+"Theme: %@" = "테마: %@";
+"Search commands" = "명령 검색";
+"No matching commands" = "일치하는 명령이 없습니다";
+"Filter contents" = "목차 필터";
+"Insert Link" = "링크 삽입";
+
+"Page Width" = "페이지 너비";
+"%lld px" = "%lld px";
+"Unlimited" = "제한 없음";
+
+// Text the preview draws
+"renderer_mermaid_error" = "Mermaid 다이어그램 오류";
+"renderer_copy" = "복사";
+"renderer_copied" = "복사됨";
+"renderer_copy_code" = "코드 복사";
+"renderer_fold_section" = "섹션 접기";
+"renderer_unfold_section" = "섹션 펼치기";
+"renderer_changed_block" = "마지막으로 읽은 뒤 변경됨";
+"renderer_removed_text" = "마지막으로 읽은 뒤 이곳의 내용이 삭제됨";
+"renderer_footnotes" = "각주";
+"renderer_back_to_reference" = "참조로 돌아가기 {0}";
+"renderer_close" = "닫기";
+"renderer_note" = "참고";
+"renderer_tip" = "팁";
+"renderer_important" = "중요";
+"renderer_warning" = "경고";
+"renderer_caution" = "주의";
+"error_file_too_large" = "파일이 너무 커서 열 수 없습니다.";
+"error_file_too_large_to_save" = "텍스트가 너무 커서 저장할 수 없습니다.";
+"Clear Filter" = "필터 지우기";
+"No matching headings" = "일치하는 제목 없음";
+"Find in Document" = "본문에서 찾기";
+"Exported" = "내보내기 완료";
+"Show in Finder" = "Finder에서 보기";
+"Paper for This PDF" = "이 PDF의 용지 크기";
+"Default Paper Size" = "기본 용지 크기";
+"After Closing the Last Document" = "마지막 문서를 닫을 때";
+"Show Welcome Window" = "시작 윈도우 표시";
+"Quit quikan" = "quikan 종료";
+"remembered_themes" = "저장한 라이트 테마 %1$@ · 다크 테마 %2$@";
+"Adjust Beside Document" = "문서 옆에서 조정";
+"Changes apply to all documents." = "모든 문서에 설정이 적용됩니다.";
+"Revert Appearance" = "이전 모양으로 복원";
+"Saved files only" = "저장된 내용만 검색";
+"Maximum Page Width" = "최대 페이지 너비";
+"available_width_format" = "현재 사용 가능한 너비 %d px";
+"View Without Panel" = "패널 잠시 숨기기";
+"Resume Adjustments" = "계속 조정";

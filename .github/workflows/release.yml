@@ -1,0 +1,67 @@
+name: "Windows release"
+
+# Tags are windows-v<version>. The release stays a draft: the Mac app's update
+# check reads releases/latest, which must keep pointing at a Mac release.
+# Publish it by hand, with "Set as the latest release" unticked.
+on:
+  push:
+    tags: ["windows-v*"]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  installer:
+    name: NSIS installer (draft release)
+    runs-on: windows-latest
+    timeout-minutes: 50
+    permissions:
+      contents: write # create the draft release
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Check that the tag matches the version
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          for found in \
+            "$(node -p 'require("./package.json").version')" \
+            "$(node -p 'require("./src-tauri/tauri.conf.json").version')" \
+            "$(sed -n 's/^version = "\([^"]*\)".*/\1/p' src-tauri/Cargo.toml)"
+          do
+            if [ "$found" != "${TAG#windows-v}" ]; then
+              echo "::error::tag $TAG does not match version $found"
+              exit 1
+            fi
+          done
+      # tests.yml does not run for tags, and the app ships shared/Web as it is here.
+      - run: npm ci --engine-strict --prefix ../shared
+      - run: node ../shared/check-vendor-notices.js
+      - run: node ../scripts/check-strings.js
+      - run: node ../shared/renderer-e2e.js
+      - run: npm ci --engine-strict
+      - run: npm test
+      - run: cargo test --locked
+        working-directory: windows/src-tauri
+      - run: npm run tauri build
+      - name: Smoke-test the executable from the installer build
+        run: npm run e2e -- src-tauri/target/release/quikan.exe
+        timeout-minutes: 5
+      - name: Upload the installer to a draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" src-tauri/target/release/bundle/nsis/*-setup.exe \
+            --draft --latest=false --verify-tag --title "$TAG" --generate-notes
