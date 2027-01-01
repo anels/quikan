@@ -234,6 +234,8 @@ module.exports = async function () {
     ['a line of dashes that is no table rule', 7500, n => 'a\n|' + '-'.repeat(n) + 'x\n'],
     ['open footnotes', 5000, n => '[^'.repeat(n) + '\n'],
     ['open abbreviations', 5000, n => '*['.repeat(n) + '\n'],
+    // Each pair of "*" is a walk of its own, which must not push the paragraph's out of the cache.
+    ['emphasis all along a paragraph', 1250, n => Array.from({ length: n }, (_, i) => `k_${i}: v*${i} 12:01:00 :x${i}: `).join('')],
   ]) {
     await test(`${label}: a document four times as long takes about four times as long`, async () => {
       const { w } = await freshPage();

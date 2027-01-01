@@ -369,7 +369,7 @@ module.exports = async function () {
     const fs = require('fs');
     const webDir = path.join(__dirname, '..', 'Web');
     const html = fs.readFileSync(path.join(webDir, 'renderer.html'), 'utf8');
-    const tags = [...html.matchAll(/<script\b([^>]*)>/g)].map(m => ({
+    const tags = [...html.matchAll(/<script\b([^>]*)>/gi)].map(m => ({
       attrs: m[1], src: (/\bsrc="([^"]+)"/.exec(m[1]) || [])[1],
     }));
     const srcs = tags.map(t => t.src);
