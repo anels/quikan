@@ -243,6 +243,15 @@ module.exports = async function () {
     });
   }
 
+  // Only older WebKit is slow without it, so the time cannot be measured here.
+  await test('marked tries its block rules at the start of the text only', async () => {
+    const { w } = await freshPage();
+    const scanning = w.eval(`Object.values(marked.Lexer.rules.block).flatMap(rules => Object.entries(rules))
+      .filter(([, rule]) => rule instanceof RegExp && rule.source[0] === '^' && !rule.sticky).map(([name]) => name).join()`);
+    assert.strictEqual(scanning, '');
+    assert.ok(w.eval('marked.Lexer.rules.block.gfm.hr.sticky'), 'no rules found');
+  });
+
   await test('many headings of one name are not compared each with each', async () => {
     const { w } = await freshPage();
     // Counted, not timed: jsdom itself takes too long for enough headings to tell.
