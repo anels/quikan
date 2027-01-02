@@ -5,7 +5,7 @@
 
     const P = window.QuikanParts;
     const S = P.state;
-    const { clearSearch, closeLightbox, configureMermaid, contentElementById, dropNavigation, endHover, expireBlockCache, flash, flushHighlights, forgetMatch, fragmentTarget, hasPlace, mermaidLibrary, navigateTo, nextStop, outlineHeading, pageHeadings, postToHost, renderContent, reveal, rewriteLocalResources, scrollToLine, search, searchNext, searchPrevious, setScrollSyncEnabled, setUILanguage, syncFromEditor } = P;
+    const { clearSearch, closeLightbox, configureMermaid, contentElementById, dropNavigation, endHover, expireBlockCache, flash, flushHighlights, forgetMatch, fragmentTarget, hasPlace, keepPlaceThrough, mermaidLibrary, navigateTo, nextStop, outlineHeading, pageHeadings, postToHost, renderContent, reveal, rewriteLocalResources, scrollToLine, search, searchNext, searchPrevious, setScrollSyncEnabled, setUILanguage, syncFromEditor } = P;
 
     // Initial theme the host passes before the page loads. The <link> already exists at this
     // point in <head>, so the stylesheet is swapped before the first paint. No background is
@@ -18,15 +18,14 @@
         });
     }
 
-    // Printing waits no longer than this for a next diagram: one that loads a picture which
-    // never arrives would otherwise hold every later call of the print queue.
-    const DRAW_STALL_MS = 10000;
-
     window.Quikan = {
 
         // What both apps' HTML export takes out of a copy of the page: the scripts, the on-screen
         // helpers, the search highlight, the folds and what makes a task clickable. Each app does the rest itself.
         cleanExport: function (root) {
+            root.style.removeProperty('--reading-line-height');
+            root.removeAttribute('data-paragraph-spacing');
+            root.removeAttribute('data-wrap-code');
             root.querySelectorAll('script, .code-copy-button, .quikan-fold-button, .quikan-footnote-popover, .quikan-lightbox')
                 .forEach(function (el) { el.remove(); });
             root.querySelectorAll('mark.quikan-search-hit').forEach(function (mark) { mark.replaceWith(...mark.childNodes); });
@@ -72,8 +71,8 @@
         },
 
         // Resolves once the last content is on the page, its diagrams drawn and its code coloured,
-        // for printing and export, or once no diagram has been drawn for DRAW_STALL_MS. A render
-        // waits a limited time for Shiki and the theme; without Shiki the code stays plain.
+        // for printing and export. A diagram that stalls is given up (see quikan-diagrams.js), and a
+        // render waits a limited time for Shiki and the theme; without Shiki the code stays plain.
         whenDrawn: async function () {
             let run = null;
             // New content can come while this waits, and with it diagrams of its own.
@@ -82,24 +81,7 @@
                     await new Promise(function (resolve) { setTimeout(resolve, 20); });
                 }
                 run = S.diagramsRun;
-                if (run) {
-                    await new Promise(function (resolve) {
-                        let drawn = -1;
-                        let timer = null;
-                        const done = function () {
-                            clearTimeout(timer);
-                            resolve();
-                        };
-                        const check = function () {
-                            const now = document.querySelectorAll('#content .mermaid svg').length;
-                            if (now === drawn) { done(); return; }
-                            drawn = now;
-                            timer = setTimeout(check, DRAW_STALL_MS);
-                        };
-                        check();
-                        run.then(done);
-                    });
-                }
+                await run;
             } while (S.pendingRenders > 0 || (S.diagramsRun !== null && S.diagramsRun !== run));
             flushHighlights();
         },
@@ -131,18 +113,39 @@
         // { body, heading, code } font stacks, built by the host.
         setFonts: function (fonts) {
             const style = document.documentElement.style;
-            style.setProperty('--body-font', fonts.body);
-            style.setProperty('--heading-font', fonts.heading);
-            style.setProperty('--code-font', fonts.code);
+            keepPlaceThrough(function () {
+                style.setProperty('--body-font', fonts.body);
+                style.setProperty('--heading-font', fonts.heading);
+                style.setProperty('--code-font', fonts.code);
+            });
         },
 
         setFontSize: function (size) {
-            document.documentElement.style.setProperty('--font-size', size + 'px');
+            keepPlaceThrough(function () { document.documentElement.style.setProperty('--font-size', size + 'px'); });
         },
+
+        setReadingStyle: function ({ lineHeight, paragraphSpacing, wrapCodeBlocks }) {
+            const anchors = P.captureAnchors();
+            // Keep the same fraction of a long block when wrapping changes its height.
+            const first = anchors[0];
+            const height = first && first.node.getBoundingClientRect().height;
+            const root = document.documentElement;
+            root.style.setProperty('--reading-line-height', String(lineHeight));
+            root.dataset.paragraphSpacing = paragraphSpacing;
+            root.toggleAttribute('data-wrap-code', wrapCodeBlocks);
+            if (height && first.offset < 0) {
+                first.offset *= first.node.getBoundingClientRect().height / height;
+            }
+            P.restoreAnchors(anchors);
+        },
+
+        cancelReadingSave: P.cancelReadingSave,
 
         // Column width in px, or null for the full window. The host clamps it.
         setPageWidth: function (width) {
-            document.documentElement.style.setProperty('--content-max-width', width > 0 ? Math.round(width) + 'px' : 'none');
+            keepPlaceThrough(function () {
+                document.documentElement.style.setProperty('--content-max-width', width > 0 ? Math.round(width) + 'px' : 'none');
+            });
         },
 
         // The host's saved place in this document, read back after the first

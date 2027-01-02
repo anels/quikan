@@ -86,6 +86,81 @@ final class WindowCommandTests: XCTestCase {
         return received
     }
 
+    func testOpensUnwrappedEditorWithHorizontalScrolling() async throws {
+        DocumentSession.defaults.set("editor", forKey: "openMode")
+        DocumentSession.defaults.set(false, forKey: "editorWordWrap")
+        let text = String(repeating: "source ", count: 300)
+        let (front, _) = try await open(text, isKey: true)
+        let view = try XCTUnwrap(editor(in: front))
+        let scroll = try XCTUnwrap(view.enclosingScrollView)
+        XCTAssertTrue(scroll.hasHorizontalScroller)
+        XCTAssertGreaterThan(view.frame.width, scroll.contentSize.width)
+        XCTAssertEqual(view.string, text)
+    }
+
+    func testOpenModeIsAppliedOnSuccessfulFileOpenOnly() throws {
+        let defaults = DocumentSession.defaults
+        defaults.set(true, forKey: "isEditorMode")
+        let session = DocumentSession()
+        XCTAssertTrue(session.isEditorMode)
+        let folder = try makeTemporaryDirectory()
+        let first = try makeFile("first.md", in: folder)
+        let second = try makeFile("next.md", in: folder)
+        defaults.set("reading", forKey: "openMode")
+        XCTAssertTrue(session.document.load(url: first))
+        XCTAssertFalse(session.isEditorMode)
+        XCTAssertTrue(defaults.bool(forKey: "isEditorMode"))
+
+        defaults.set("editor", forKey: "openMode")
+        session.document.requestReload()
+        XCTAssertFalse(session.isEditorMode)
+        XCTAssertTrue(session.document.replace(with: second))
+        XCTAssertTrue(session.isEditorMode)
+        session.perform(.toggleEditor)
+        XCTAssertFalse(defaults.bool(forKey: "isEditorMode"))
+        defaults.set("last", forKey: "openMode")
+        let next = DocumentSession()
+        XCTAssertFalse(next.isEditorMode)
+        next.startNewDocument()
+        XCTAssertTrue(next.isEditorMode)
+        XCTAssertFalse(defaults.bool(forKey: "isEditorMode"))
+    }
+
+    func testPageDefaultsPreserveLanguagePrivacyAndOtherPanes() {
+        let defaults = DocumentSession.defaults
+        defaults.set("ja", forKey: "appLanguage")
+        defaults.set(false, forKey: "restoreLastFile")
+        defaults.set(false, forKey: "rememberReadingPosition")
+        defaults.set(["keep"], forKey: "readingPositions")
+        defaults.set("editor", forKey: "openMode")
+        defaults.set("relaxed", forKey: "paragraphSpacing")
+        defaults.set(23, forKey: "editorFontSize")
+        defaults.set(20, forKey: "fontSize")
+        defaults.set(true, forKey: "showsFrontMatter")
+        let original = AppearanceSnapshot(defaults)
+
+        PreferencesView.Tab.general.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "openMode"))
+        XCTAssertEqual(defaults.string(forKey: "paragraphSpacing"), "relaxed")
+        PreferencesView.Tab.reading.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "paragraphSpacing"))
+        XCTAssertEqual(defaults.integer(forKey: "editorFontSize"), 23)
+        PreferencesView.Tab.editor.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "editorFontSize"))
+        XCTAssertEqual(defaults.integer(forKey: "fontSize"), 20)
+        PreferencesView.Tab.appearance.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "fontSize"))
+        XCTAssertTrue(defaults.bool(forKey: "showsFrontMatter"))
+        PreferencesView.Tab.markdown.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "showsFrontMatter"))
+        original.restore(to: defaults)
+        XCTAssertEqual(defaults.integer(forKey: "fontSize"), 20)
+        XCTAssertEqual(defaults.string(forKey: "appLanguage"), "ja")
+        XCTAssertEqual(defaults.object(forKey: "restoreLastFile") as? Bool, false)
+        XCTAssertEqual(defaults.object(forKey: "rememberReadingPosition") as? Bool, false)
+        XCTAssertEqual(defaults.stringArray(forKey: "readingPositions"), ["keep"])
+    }
+
     func test_toggleEditorMode_reachesOnlyTheKeyWindow() async throws {
         let (front, _) = try await open("# Front", isKey: true)
         let (back, _) = try await open("# Back", isKey: false)
@@ -190,6 +265,8 @@ final class WindowCommandTests: XCTestCase {
         let (front, url) = try await open("# Night\n\n## Star trails\n\nTripod\n\n## Packing list\n\nTripod", isKey: true)
         let session = try XCTUnwrap(DocumentSession.session(showing: XCTUnwrap(url)))
         try await waitUntil { session.sidebar.tocItems.count == 3 }
+        DocumentSession.defaults.set(1, forKey: "outlineMaxLevel")
+        XCTAssertEqual(session.sidebar.outline(through: 1).map(\.title), ["Night"])
         let headings = session.sidebar.tocItems
         XCTAssertTrue(TableOfContentsView.tree(headings, matching: "tripod").isEmpty)
         let filtered = TableOfContentsView.tree(headings, matching: "STAR")
@@ -404,5 +481,118 @@ final class WindowCommandTests: XCTestCase {
         choose("Command Palette…")
 
         try await waitUntil { self.searchFields(in: front) == before + 1 }
+    }
+
+    func test_duplicate_hasTheLastKeystroke() async throws {
+        let (front, _) = try await open("text", isKey: true)
+        choose("Toggle Editor Mode")
+        try await waitUntil { self.editor(in: front) != nil }
+        try XCTUnwrap(editor(in: front)).insertText("7", replacementRange: NSRange(location: 0, length: 0))
+
+        let requests = posted(.openNewDocumentWindow) { choose("Duplicate") }
+
+        XCTAssertEqual((requests.first?.userInfo?["duplicate"] as? DocumentViewModel.Duplicate)?.text, "7text")
+    }
+
+    // MARK: - the focus after a palette
+
+    private func press(_ characters: String, _ code: UInt16, in window: NSWindow) throws {
+        window.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: characters,
+            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)))
+    }
+
+    private func openWithFocusedEditor(_ text: String) async throws -> (CommandWindow, NSTextView, DocumentSession) {
+        let (front, url) = try await open(text, isKey: true)
+        choose("Toggle Editor Mode")
+        try await waitUntil { self.editor(in: front) != nil }
+        let textView = try XCTUnwrap(editor(in: front))
+        XCTAssertTrue(front.makeFirstResponder(textView))
+        return (front, textView, try XCTUnwrap(DocumentSession.session(showing: XCTUnwrap(url))))
+    }
+
+    /// Opens a palette, then types a command and presses Return, or Escape for nil.
+    private func usePalette(_ opener: String = "Command Palette…", for command: String?,
+                            in window: NSWindow, _ session: DocumentSession) async throws {
+        let before = fieldEditor(in: window)?.delegate
+        choose(opener)
+        try await waitUntil { self.fieldEditor(in: window).map { $0.delegate !== before } ?? false }
+        let field = fieldEditor(in: window)?.delegate as? NSView
+        if let command {
+            fieldEditor(in: window)?.insertText(command, replacementRange: NSRange(location: NSNotFound, length: 0))
+            // Return runs the first row, so the list must be down to this one.
+            try await waitUntil {
+                self.views(NSScrollView.self, in: window.contentView).contains {
+                    $0.frame.width == 480 && ($0.documentView?.frame.height ?? 0) < 60
+                }
+            }
+            try press("\r", 36, in: window)
+        } else {
+            try press("\u{1b}", 53, in: window)
+        }
+        // It fades out, and could take the focus with it when it goes.
+        try await waitUntil { session.palette == nil && field?.window == nil }
+    }
+
+    private func fieldEditor(in window: NSWindow) -> NSTextView? {
+        (window.firstResponder as? NSTextView).flatMap { $0.isFieldEditor ? $0 : nil }
+    }
+
+    func test_closedPalette_givesTheFocusBack() async throws {
+        let (front, textView, session) = try await openWithFocusedEditor("text")
+        session.openFolder(try makeTemporaryDirectory())
+        front.makeFirstResponder(textView)
+        for opener in ["Command Palette…", "Open Quickly…"] {
+            try await usePalette(opener, for: nil, in: front, session)
+            XCTAssertTrue(front.firstResponder === textView, opener)
+        }
+        // One palette opened over the other.
+        choose("Command Palette…")
+        try await waitUntil { self.fieldEditor(in: front) != nil }
+        let first = fieldEditor(in: front)?.delegate as? NSView
+        try await usePalette("Open Quickly…", for: nil, in: front, session)
+        try await waitUntil { first?.window == nil }
+        XCTAssertTrue(front.firstResponder === textView, "one palette over the other")
+        try press("8", 28, in: front)
+        XCTAssertEqual(textView.string, "8text")
+
+        // The Find field shares its text view with the palette's field.
+        choose("Find…")
+        try await waitUntil { self.fieldEditor(in: front) != nil }
+        let field = fieldEditor(in: front)?.delegate as? NSTextField
+        session.search.text = "find"
+        try await waitUntil { field?.stringValue == "find" }
+        // Not Escape, which the Find bar can take as well.
+        try await usePalette(for: "Reset Font Size", in: front, session)
+        XCTAssertNotNil(field)
+        try await waitUntil { self.fieldEditor(in: front)?.delegate === field }
+    }
+
+    func test_insertLinkFromThePalette_waitsForTheAddressInTheEditor() async throws {
+        let (front, textView, session) = try await openWithFocusedEditor("text")
+        textView.setSelectedRange(NSRange(location: 0, length: 4))
+        try await usePalette(for: "Insert Link", in: front, session)
+        try await waitUntil { textView.string == "[text]()" }
+        try press("8", 28, in: front)
+        XCTAssertEqual(textView.string, "[text](8)")
+    }
+
+    func test_findFromThePalette_searchesTheEditorThatHadTheFocus() async throws {
+        let (front, textView, session) = try await openWithFocusedEditor("one two")
+        try await usePalette(for: "Find…", in: front, session)
+        XCTAssertTrue(session.search.isVisible)
+        XCTAssertEqual(session.search.target, .editor)
+        // The command's own move of the focus wins.
+        try await waitUntil { self.fieldEditor(in: front) != nil }
+
+        session.search = SearchBarState()
+        try await waitUntil { self.fieldEditor(in: front) == nil }
+        front.makeFirstResponder(textView)
+        textView.setSelectedRange(NSRange(location: 4, length: 3))
+        try await usePalette(for: "Find and Replace…", in: front, session)
+        XCTAssertEqual(session.search.target, .editor)
+        XCTAssertEqual(session.search.text, "two")
+        try await waitUntil { self.fieldEditor(in: front) != nil }
     }
 }

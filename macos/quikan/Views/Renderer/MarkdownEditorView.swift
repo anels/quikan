@@ -5,6 +5,9 @@ import SwiftUI
 /// and replace. Input settings match TextEditor's.
 struct MarkdownEditorView: NSViewRepresentable {
     @ObservedObject var documentVM: DocumentViewModel
+    @AppStorage("editorFont") private var family = ""
+    @AppStorage("editorFontSize") private var size = 0
+    @AppStorage("editorWordWrap") private var wordWrap = true
     let previewFontSize: Double
     let editorSearch: EditorSearchController
     /// Wires up the editor/preview scroll sync.
@@ -17,7 +20,8 @@ struct MarkdownEditorView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let (scrollView, textView) = Self.makeTextView()
         textView.delegate = context.coordinator
-        context.coordinator.appliedFont = Self.font(forPreviewFontSize: previewFontSize)
+        Self.setWordWrap(wordWrap, in: scrollView)
+        context.coordinator.appliedFont = editorFont
         textView.font = context.coordinator.appliedFont
         textView.string = documentVM.text
         // Setting the text leaves the caret at its end.
@@ -72,6 +76,9 @@ struct MarkdownEditorView: NSViewRepresentable {
         // are on by default, and curly quotes break HTML, front matter and code.
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.smartInsertDeleteEnabled = false
         textView.drawsBackground = true
         textView.backgroundColor = .textBackgroundColor
         textView.textColor = .textColor
@@ -82,10 +89,11 @@ struct MarkdownEditorView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? NSTextView else { return }
         context.coordinator.documentVM = documentVM
 
-        // Swap the size only. Rebuilding loses the cursor and scroll positions.
+        // Rebuilding loses the cursor, undo history and scroll positions.
+        Self.setWordWrap(wordWrap, in: scrollView)
         // The view's own font is that of the first character, which can be a
         // substitute (Chinese, emoji), so compare with what was set last.
-        let font = Self.font(forPreviewFontSize: previewFontSize)
+        let font = editorFont
         if context.coordinator.appliedFont != font {
             context.coordinator.appliedFont = font
             textView.font = font
@@ -94,8 +102,7 @@ struct MarkdownEditorView: NSViewRepresentable {
         textView.isEditable = !documentVM.isReadOnly
 
         // Swap the text only when it changed outside the editor (a reload and
-        // the like). Comparing against the editor itself would revert typing
-        // that has not reached the view model yet.
+        // the like).
         let isOtherDocument = context.coordinator.syncedDocument != documentVM.documentNumber
         if context.coordinator.hasExternalChange || isOtherDocument {
             // The composition belongs to the replaced text.
@@ -104,21 +111,49 @@ struct MarkdownEditorView: NSViewRepresentable {
                 textView.unmarkText()
             }
             context.coordinator.syncedText = documentVM.text
-            let selection = isOtherDocument ? NSRange(location: 0, length: 0) : textView.selectedRange()
+            let selection = isOtherDocument ? NSRange(location: 0, length: 0)
+                : Self.selection(textView.selectedRange(), movedFrom: textView.string, to: documentVM.text)
             textView.string = documentVM.text
             // It took on the font of the old text's first character.
             textView.font = font
             // The recorded ranges belong to the replaced text.
             textView.breakUndoCoalescing()
             textView.undoManager?.removeAllActions()
-            let length = (textView.string as NSString).length
-            textView.setSelectedRange(NSRange(location: min(selection.location, length), length: 0))
+            textView.setSelectedRange(selection)
             editorSearch.refresh()
             context.coordinator.refreshLineStarts(textView.string)
             if isOtherDocument {
                 context.coordinator.startDocument(documentVM.documentNumber, in: textView)
             }
         }
+    }
+
+    /// Where the selected text of `old` is in `new`.
+    /// shortcut: everything between the first and the last difference counts as
+    /// one change, as on Windows; compare by lines when changes around the caret matter.
+    private static func selection(_ selection: NSRange, movedFrom old: String, to new: String) -> NSRange {
+        let (old, new, text) = (Array(old.utf16), Array(new.utf16), new as NSString)
+        let isLineEnd = { (unit: UInt16) in unit == 0x0A || unit == 0x0D }
+        let common = zip(old, new).prefix { $0 == $1 }.count
+        func moved(_ offset: Int, withTextAfter: Bool) -> Int {
+            var start = common
+            // A line added above a similar one begins like it; the added text starts with the line.
+            if withTextAfter { while start > 0, !isLineEnd(old[start - 1]) { start -= 1 } }
+            let tail = zip(old[start...].reversed(), new[start...].reversed()).prefix { $0 == $1 }.count
+            let (oldEnd, newEnd) = (old.count - tail, new.count - tail)
+            var offset = offset
+            if offset >= oldEnd, offset > start || withTextAfter {
+                offset += newEnd - oldEnd
+            } else if offset > start {
+                offset = min(offset, newEnd)
+            }
+            return offset < new.count ? text.rangeOfComposedCharacterSequence(at: offset).location : new.count
+        }
+        let (from, to) = (selection.location, NSMaxRange(selection))
+        // At the start of a line the caret goes with the line, but it stays at the top of the document.
+        let isAtLine = from > 0 && from < old.count && isLineEnd(old[from - 1])
+        let first = moved(from, withTextAfter: selection.length > 0 || isAtLine)
+        return NSRange(location: first, length: selection.length > 0 ? max(0, moved(to, withTextAfter: false) - first) : 0)
     }
 
     static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
@@ -128,8 +163,28 @@ struct MarkdownEditorView: NSViewRepresentable {
         coordinator.teardown()
     }
 
-    private static func font(forPreviewFontSize size: Double) -> NSFont {
-        .monospacedSystemFont(ofSize: editorFontSize(forPreviewFontSize: size), weight: .regular)
+    private var editorFont: NSFont {
+        let points = size == 0 ? Self.editorFontSize(forPreviewFontSize: previewFontSize) : CGFloat(min(32, max(10, size)))
+        if !family.isEmpty, let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: points) {
+            return font
+        }
+        return .monospacedSystemFont(ofSize: points, weight: .regular)
+    }
+
+    private static func setWordWrap(_ wrap: Bool, in scrollView: NSScrollView) {
+        guard let view = scrollView.documentView as? NSTextView, let container = view.textContainer,
+              container.widthTracksTextView != wrap else { return }
+        scrollView.hasHorizontalScroller = !wrap
+        view.isHorizontallyResizable = !wrap
+        view.autoresizingMask = wrap ? [.width] : []
+        container.widthTracksTextView = wrap
+        let width = scrollView.contentSize.width
+        container.containerSize = NSSize(width: wrap ? width : .greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        if wrap {
+            view.setFrameSize(NSSize(width: width, height: view.frame.height))
+        } else {
+            view.sizeToFit()
+        }
     }
 
     /// The editor's font size, matching the preview body's point size. The
@@ -160,7 +215,8 @@ struct MarkdownEditorView: NSViewRepresentable {
         // Editor → preview: UTF-16 offsets where each source line starts, and
         // a throttle so a fast scroll does not flood the renderer with calls.
         private var lineStarts: [Int] = []
-        private var isProgrammaticScroll = false
+        /// Where the preview or a new document put the editor, until the writer scrolls away.
+        private var followedPosition: CGFloat?
         private var lastEditorSyncAt: TimeInterval = 0
         private var trailingSyncScheduled = false
         private var pendingEditorSync: (line: Int, fraction: Double, navigation: Int)?
@@ -181,7 +237,9 @@ struct MarkdownEditorView: NSViewRepresentable {
         /// Text changes arrive through the text storage's edits. The delegate's
         /// textDidChange is not called when a search replacement is undone, so
         /// on that alone the preview and the saved contents would stay stale.
-        /// Re-applying the highlight is deferred to the end of the edit.
+        /// The text is handed over at once: a save, a close or a reload can come
+        /// before the main queue runs. Re-applying the highlight is deferred to
+        /// the end of the edit.
         func observe(scrollView: NSScrollView, textView: NSTextView) {
             observer = NotificationCenter.default.addObserver(
                 forName: NSTextStorage.didProcessEditingNotification,
@@ -191,24 +249,35 @@ struct MarkdownEditorView: NSViewRepresentable {
                 guard let storage = notification.object as? NSTextStorage,
                       storage.editedMask.contains(.editedCharacters)
                 else { return }
-                // The edited offset is read here, while the notification is
-                // still in flight; textChanged uses it to update the line-start
+                guard let self, let textView else { return }
+                // textChanged uses the edited offset to update the line-start
                 // table incrementally instead of rebuilding it.
                 let editStart = storage.editedRange.location
-                DispatchQueue.main.async {
-                    guard let self, let textView else { return }
-                    MainActor.assumeIsolated { self.textChanged(in: textView, editStart: editStart) }
-                }
+                MainActor.assumeIsolated { self.textChanged(in: textView, editStart: editStart) }
             }
             // The scroll view's clip view changes bounds while scrolling.
             scrollObserver = NotificationCenter.default.addObserver(
                 forName: NSView.boundsDidChangeNotification,
                 object: scrollView.contentView,
                 queue: .main
-            ) { [weak self] _ in
+            ) { [weak self, weak scrollView] _ in
                 DispatchQueue.main.async {
-                    guard let self else { return }
-                    MainActor.assumeIsolated { self.editorDidScroll() }
+                    guard let self, let scrollView else { return }
+                    MainActor.assumeIsolated {
+                        // In a later pass AppKit can round the position to whole pixels, or move
+                        // one past the end back, so the place tells an own scroll, not the time.
+                        let clip = scrollView.contentView
+                        if let followed = self.followedPosition {
+                            if abs(clip.bounds.minY - followed) < 1 { return }
+                            let wanted = NSRect(origin: NSPoint(x: 0, y: followed), size: clip.bounds.size)
+                            if abs(clip.bounds.minY - clip.constrainBoundsRect(wanted).minY) < 1 {
+                                self.followedPosition = clip.bounds.minY
+                                return
+                            }
+                        }
+                        self.followedPosition = nil
+                        self.editorDidScroll()
+                    }
                 }
             }
         }
@@ -219,9 +288,8 @@ struct MarkdownEditorView: NSViewRepresentable {
             syncedDocument = number
             isCaretUnplaced = true
             pendingEditorSync = nil
-            isProgrammaticScroll = true
             textView.scroll(.zero)
-            DispatchQueue.main.async { [weak self] in self?.isProgrammaticScroll = false }
+            followedPosition = textView.enclosingScrollView?.contentView.bounds.origin.y
         }
 
         func undoManager(for _: NSTextView) -> UndoManager? { undoManager }
@@ -258,12 +326,6 @@ struct MarkdownEditorView: NSViewRepresentable {
         }
 
         @MainActor
-        func flushText(in textView: NSTextView) {
-            guard syncedDocument == documentVM.documentNumber, !hasExternalChange else { return }
-            textChanged(in: textView)
-        }
-
-        @MainActor
         func textChanged(in textView: NSTextView, editStart: Int = NSNotFound) {
             // An outside change that updateNSView has not applied yet wins.
             guard !hasExternalChange else { return }
@@ -286,7 +348,7 @@ struct MarkdownEditorView: NSViewRepresentable {
 
         @MainActor
         private func editorDidScroll() {
-            guard !isProgrammaticScroll, let textView = editorSearch.textView, let renderVM else { return }
+            guard let textView = editorSearch.textView, let renderVM else { return }
             guard let layoutManager = textView.layoutManager,
                   layoutManager.numberOfGlyphs > 0
             else { return }
@@ -346,8 +408,8 @@ struct MarkdownEditorView: NSViewRepresentable {
         }
 
         /// The preview scrolled: bring the line it reports to the top of the
-        /// editor. Own scrolls are flagged so the echo through the clip view
-        /// does not bounce straight back into the preview.
+        /// editor. Its place is kept so the echo through the clip view does not
+        /// bounce straight back into the preview.
         @MainActor
         func scrollToLine(_ line: Double) {
             guard let textView = editorSearch.textView,
@@ -365,11 +427,9 @@ struct MarkdownEditorView: NSViewRepresentable {
             }
             isCaretUnplaced = false
 
-            isProgrammaticScroll = true
             scrollView.contentView.scroll(to: NSPoint(x: scrollView.contentView.bounds.origin.x, y: max(0, y)))
             scrollView.reflectScrolledClipView(scrollView.contentView)
-            // Queued after the scroll, so it runs after the editorDidScroll the scroll queued.
-            DispatchQueue.main.async { [weak self] in self?.isProgrammaticScroll = false }
+            followedPosition = scrollView.contentView.bounds.origin.y
         }
 
         /// Ticks or clears a task clicked in the preview, if its line still reads as it was drawn.

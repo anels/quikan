@@ -326,6 +326,30 @@ final class RendererScriptTests: XCTestCase {
         try await waitUntil("scrollY < 150")
     }
 
+    func testClearReadingPositionsPreventsOutgoingRecaptureUntilTheNextScroll() async throws {
+        let defaults = try makeDefaults()
+        defaults.set(1.9, forKey: "readingLineHeight")
+        defaults.set("relaxed", forKey: "paragraphSpacing")
+        defaults.set(true, forKey: "wrapCodeBlocks")
+        let reader = RenderViewModel(settings: defaults)
+        reader.webView = webView
+        let markdown = "# First\n\n" + String(repeating: "Paragraph.\n\n", count: 80)
+        reader.showDocument(markdown, at: URL(fileURLWithPath: "/a.md"))
+        reader.rendererDidLoad()
+        try await waitUntil("document.querySelector('#content h1')?.textContent === 'First'")
+        reader.noteRenderSucceeded(revision: ReadingPosition.revision(of: markdown))
+        try await waitUntil("""
+            document.documentElement.style.getPropertyValue('--reading-line-height') === '1.9'
+            && document.documentElement.dataset.paragraphSpacing === 'relaxed'
+            && document.documentElement.hasAttribute('data-wrap-code')
+            """)
+        _ = try await evaluate("window.scrollTo(0, 600); window.dispatchEvent(new Event('scroll'));")
+        ReadingHistory.clear(in: defaults)
+        reader.startDocument("# Second", at: URL(fileURLWithPath: "/b.md"))
+        try await waitUntil("document.querySelector('#content h1')?.textContent === 'Second'")
+        XCTAssertNil(defaults.array(forKey: "readingPositions"))
+    }
+
     func testSwitchingDocumentsKeepsTheOutgoingReadingPositionInTheNativeBridge() async throws {
         let defaults = try makeDefaults()
         let reader = RenderViewModel(settings: defaults)
@@ -994,15 +1018,20 @@ final class RendererScriptTests: XCTestCase {
             """
             Quikan.setTheme('github-dark', true);
             Quikan.setContent(md);
-            await new Promise(function (resolve) {
-                const timer = setInterval(function () {
-                    if (document.querySelectorAll('.mermaid svg').length >= 3) { clearInterval(timer); resolve(); }
-                }, 5);
+            // Not a timer: it can find the old diagrams still there, or wait until all are drawn.
+            const content = document.getElementById('content');
+            return await new Promise(function (resolve) {
+                let cleared = false;
+                new MutationObserver(function (_, observer) {
+                    const drawn = document.querySelectorAll('.mermaid svg').length;
+                    cleared = cleared || drawn < 12;
+                    if (!cleared || drawn < 3) { return; }
+                    observer.disconnect();
+                    const held = content.style.minHeight !== '';
+                    Quikan.scrollToAnchor('part-9');
+                    resolve([held, drawn]);
+                }).observe(content, { childList: true, subtree: true });
             });
-            const drawn = document.querySelectorAll('.mermaid svg').length;
-            const held = document.getElementById('content').style.minHeight !== '';
-            Quikan.scrollToAnchor('part-9');
-            return [held, drawn];
             """,
             arguments: ["md": markdown], in: nil, contentWorld: .page
         ) as? [Any]

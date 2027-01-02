@@ -1,5 +1,5 @@
 {
-  "description": "Search matching shared by the preview (findMatches in quikan-search.js), the Mac editor (EditorSearchController.ranges) and the Windows editor (searchPattern in text.ts). Ranges are [start, end) in UTF-16 code units. shared/renderer-e2e.js runs every case; EditorSearchControllerTests and editor.test.ts run the shared ones. Change matching on one side and a test fails until both sides and these cases agree again. Case folding beyond simple letters (ß, dotted İ) and rare whitespace (U+000B, U+0085, U+FEFF) differ between JavaScript and ICU and are deliberately not pinned.",
+  "description": "Search matching shared by the preview (findMatches in quikan-search.js), the Mac editor (EditorSearchController.ranges) and the Windows editor (searchPattern in text.ts). Ranges are [start, end) in UTF-16 code units. shared/renderer-e2e.js runs every case; EditorSearchControllerTests and editor.test.ts run the shared ones. Change matching on one side and a test fails until both sides and these cases agree again. Letters fold one to one: ß is not ss and a ligature is not its letters. Rare whitespace (U+000B, U+0085, U+FEFF) differs between JavaScript and ICU and is deliberately not pinned.",
   "shared": [
     { "name": "every occurrence, any case", "text": "Hello world, hello", "query": "hello", "ranges": [[0, 5], [13, 18]] },
     { "name": "accented letters fold case", "text": "ÉCOLE école", "query": "école", "ranges": [[0, 5], [6, 11]] },
@@ -22,6 +22,13 @@
     { "name": "offsets count UTF-16 units around emoji", "text": "😀 smile 😀 smile", "query": "smile", "ranges": [[3, 8], [12, 17]] },
     { "name": "Chinese text", "text": "快瞰 快瞰", "query": "瞰", "ranges": [[1, 2], [4, 5]] },
     { "name": "letters beyond the BMP fold case", "text": "\ud801\udc00 \ud801\udc28", "query": "\ud801\udc28", "ranges": [[0, 2], [3, 5]] },
+    { "name": "ss does not match ß", "text": "Die Straße ist nass", "query": "ss", "ranges": [[17, 19]] },
+    { "name": "ß hides no match after it", "text": "ßsss", "query": "sss", "ranges": [[1, 4]] },
+    { "name": "ß matches the capital ẞ and not ss", "text": "ss ß ẞ", "query": "ß", "ranges": [[3, 4], [5, 6]] },
+    { "name": "fi does not match the ligature", "text": "\ufb01n fin", "query": "fi", "ranges": [[3, 5]] },
+    { "name": "the ligature does not match fi", "text": "fin \ufb01n", "query": "\ufb01", "ranges": [[4, 5]] },
+    { "name": "i with a dot above is not İ", "text": "\u0130 i\u0307", "query": "i\u0307", "ranges": [[2, 4]] },
+    { "name": "both small sigmas match the capital", "text": "ς σ", "query": "Σ", "ranges": [[0, 1], [2, 3]] },
     { "name": "a tab or line break in the query matches a space", "text": "foo bar", "query": "foo\t\nbar", "ranges": [[0, 7]] },
     { "name": "a blank query finds nothing", "text": "a  b", "query": "  ", "ranges": [] },
     { "name": "no match", "text": "quikan", "query": "kwik", "ranges": [] }

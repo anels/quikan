@@ -3,7 +3,7 @@
 
     const P = window.QuikanParts;
     const S = P.state;
-    const { countLeading, dropNavigation, hasPlace, navigateTo, postToHost, scrollSyncMuted, unfoldAround } = P;
+    const { countLeading, dropNavigation, hasPlace, muteScrollSync, navigateTo, postToHost, scrollSyncMuted, settle, unfoldAround } = P;
 
     // The renderer preprocesses Markdown (math, escapes and code are lifted
     // out and put back), so tokens live in the processed string while the
@@ -123,13 +123,17 @@
         return S.blockLineMap.find(function (entry) { return hasPlace(entry.el); }) || null;
     }
 
+    // Where an element stands on the page. An <svg> or <math> has no offsetTop or offsetHeight.
+    function topOf(el) { return el.offsetTop ?? el.getBoundingClientRect().top + window.scrollY; }
+    function heightOf(el) { return el.offsetHeight ?? el.getBoundingClientRect().height; }
+
     // The displayed elements of an entry's block and the box around them. Which lines each
     // element of an HTML block has is not known, so the block counts as one box. The space
     // above the first block belongs to it: the top of the page is the top of the source.
     function blockBox(entry) {
         const shown = entry.block.filter(hasPlace);
-        const top = firstEntry().block === entry.block ? 0 : shown[0].offsetTop;
-        const bottom = Math.max(...shown.map(function (el) { return el.offsetTop + el.offsetHeight; }));
+        const top = firstEntry().block === entry.block ? 0 : topOf(shown[0]);
+        const bottom = Math.max(...shown.map(function (el) { return topOf(el) + heightOf(el); }));
         return { shown: shown, top: top, height: bottom - top };
     }
 
@@ -139,28 +143,53 @@
     }
 
     let scrollSyncEnabled = false;
-    let previewScrollTarget = null;
+    // The place reported last, or the one the page itself put the view at since. A scroll that
+    // ends there is not reported.
+    let knownScrollY = null;
     let scrollRafPending = false;
 
-    // The scroll syncFromEditor makes lands exactly on its target, so it is
-    // recognized and not reported back.
     window.addEventListener('scroll', function () {
         if (!scrollSyncEnabled || S.blockLineMap.length === 0) { return; }
-        if (scrollSyncMuted()) { return; }
-        if (previewScrollTarget !== null && Math.abs(window.scrollY - previewScrollTarget) < 1) { return; }
-        previewScrollTarget = null;
+        const y = window.scrollY;
+        if (scrollSyncMuted() || endedByShorterPage(y)) { knownScrollY = y; return; }
+        if (knownScrollY !== null && Math.abs(y - knownScrollY) < 1) { return; }
+        knownScrollY = y;
         if (scrollRafPending) { return; }
         scrollRafPending = true;
         window.requestAnimationFrame(function () {
             scrollRafPending = false;
             reportTopLine();
+            followReader();
         });
     });
+
+    // A layout can move the view: the browser keeps the text in view in its place, or the page
+    // now ends above it. Observers run right after the layout of a frame, and the reader's own
+    // scrolls have had their event by then, so what is new in scrollY is the layout's doing.
+    new ResizeObserver(function () {
+        // The blocks the reader has just scrolled to got their real heights: the line was a guess.
+        if (isReaderAhead) { reportTopLine(); followReader(); }
+        knownScrollY = window.scrollY;
+    }).observe(document.documentElement);
+
+    let isReaderAhead = false;
+    let readerFrame = 0;
+    function followReader() {
+        isReaderAhead = true;
+        window.cancelAnimationFrame(readerFrame);
+        readerFrame = window.requestAnimationFrame(function () { isReaderAhead = false; });
+    }
+
+    // A script can ask for a layout between two frames. The event then comes before the observer.
+    function endedByShorterPage(y) {
+        const end = document.documentElement.scrollHeight - window.innerHeight;
+        return knownScrollY !== null && knownScrollY - end >= 1 && Math.abs(y - end) < 1;
+    }
 
     function reportTopLine() {
         if (!scrollSyncEnabled || S.blockLineMap.length === 0) { return; }
         const top = window.scrollY;
-        const entry = lastEntryWhere(function (candidate) { return candidate.el.offsetTop <= top; });
+        const entry = lastEntryWhere(function (candidate) { return topOf(candidate.el) <= top; });
         if (entry === null) { return; }
         const box = blockBox(entry);
         const within = box.height > 0 ? Math.min(1, Math.max(0, (top - box.top) / box.height)) : 0;
@@ -210,11 +239,11 @@
     }
 
     // editorLeads: the editor was open before and sends its own place next.
-    function setScrollSyncEnabled(enabled, editorLeads) {
+    function setScrollSyncEnabled(enabled, editorLeads, tasksEditable = enabled) {
         const wasEnabled = scrollSyncEnabled;
         scrollSyncEnabled = !!enabled;
-        P.setTasksEditable(scrollSyncEnabled);
-        if (!scrollSyncEnabled) { previewScrollTarget = null; }
+        P.setTasksEditable(!!tasksEditable);
+        if (!scrollSyncEnabled) { knownScrollY = null; }
         // The editor has just opened, at its top: bring it to the place being read.
         else if (!wasEnabled && !editorLeads && window.scrollY > 0) { reportTopLine(); }
     }
@@ -224,15 +253,17 @@
         const position = (Number(line) || 0) + (Number(fraction) || 0);
         const entry = lastEntryWhere(function (candidate) { return candidate.start <= position; });
         if (entry === null) { return; }
-        const box = blockBox(entry);
-        const target = Math.max(0, box.top + shareOfLines(entry, position) * box.height);
+        const target = function () {
+            const box = blockBox(entry);
+            return box.top + shareOfLines(entry, position) * box.height;
+        };
         // The editor's position replaces any navigation in progress.
         dropNavigation();
+        muteScrollSync();
         // 'instant', not the default: a page with scroll-behavior: smooth would
         // animate and feed scroll events back into the sync.
-        window.scrollTo({ left: 0, top: target, behavior: 'instant' });
-        // Near the end the page stops short of the target; that is no scroll by the reader.
-        previewScrollTarget = window.scrollY;
+        window.scrollTo({ left: 0, top: Math.max(0, target()), behavior: 'instant' });
+        settle(entry.el, function () { return hasPlace(entry.el) ? target() - window.scrollY : 0; });
     }
 
     Object.assign(P, {

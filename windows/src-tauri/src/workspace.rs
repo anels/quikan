@@ -55,6 +55,8 @@ pub struct Hit {
     pub path: String,
     pub line: usize,
     pub text: String,
+    /// How many matches start on this line. `text` may show only some of them.
+    pub matches: usize,
 }
 
 /// The open folder. Lives in `Session` next to the document; opening another
@@ -232,7 +234,11 @@ pub fn find_hits(
         while let Some((at, end)) = find_words(&folded, &words, from) {
             from = end;
             let index = starts.partition_point(|&start| start <= at) - 1;
-            if hits.last().is_some_and(|hit: &Hit| hit.line == index + 1) {
+            if let Some(hit) = hits
+                .last_mut()
+                .filter(|hit: &&mut Hit| hit.line == index + 1)
+            {
+                hit.matches += 1;
                 continue;
             }
             if hits.len() == MAX_HITS_PER_FILE {
@@ -243,6 +249,7 @@ pub fn find_hits(
                 path: entry.path.clone(),
                 line: index + 1,
                 text: clip(lines[index].0, at - starts[index]),
+                matches: 1,
             });
         }
         // With the list full, one more match is looked for: only then is it cut.
@@ -689,6 +696,27 @@ mod tests {
                 "{lines} lines"
             );
         }
+    }
+
+    #[test]
+    fn a_line_is_listed_once_and_says_how_many_matches_it_holds() {
+        let root = tempfile::tempdir().unwrap();
+        let counted = |text: &str, query: &str| {
+            fs::write(root.path().join("a.md"), text).unwrap();
+            let hits = hits_in(root.path(), query);
+            hits.iter().map(|h| (h.line, h.matches)).collect::<Vec<_>>()
+        };
+        assert_eq!(counted("foo foo foo\nbar\nfoo\n", "foo"), [(1, 3), (3, 1)]);
+        // A match belongs to the line it starts on.
+        assert_eq!(counted("a b a\nb a b\n", "a b"), [(1, 2), (2, 1)]);
+        // The cap is on lines: all of the last one counts, and nothing after it.
+        let lines = "foo foo\n".repeat(MAX_HITS_PER_FILE + 1);
+        assert_eq!(
+            counted(&lines, "foo"),
+            (1..=MAX_HITS_PER_FILE)
+                .map(|line| (line, 2))
+                .collect::<Vec<_>>()
+        );
     }
 
     #[test]

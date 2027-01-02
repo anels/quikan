@@ -8,26 +8,30 @@
 
     const lineBreaks = function (text) { return text.split('\n').length - 1; };
 
-    // The lines of every code block, in order, as marked reads them with these extensions.
+    // The lines of every code block and table, in order, as marked reads them with these extensions.
     // The raws of tokens side by side add up to their text, and a quote, list item or note
     // cuts something off each line but keeps the lines, so counting line breaks is enough.
     // Only where a list or quote inside a quote takes in a line without ">" does marked lose a
-    // break; the code is then a line or so further on.
-    function codeBlockLines(source, extensions) {
+    // break; the block is then a line or so further on.
+    function blockLines(source, extensions) {
         const found = [];
+        const tables = [];
         const lines = source.split('\n');
         const bare = function (text) { return (text || '').replace(/\s+/g, ''); };
+        const linesOf = function (token, line) {
+            const opener = bare(token.raw.split('\n', 1)[0]);
+            const first = line + Math.max(0, [0, 1, 2, 3].findIndex(function (lost) { return bare(lines[line + lost]).endsWith(opener); }));
+            return { first: first, last: Math.min(lines.length - 1, first + lineBreaks(token.raw.trimEnd())) };
+        };
         const visit = function (tokens, line) {
             for (const token of tokens) {
                 if (token.type === 'code') {
-                    const opener = bare(token.raw.split('\n', 1)[0]);
                     if (found.length > 0) { line = Math.max(line, found[found.length - 1].last + 1); }
-                    line += Math.max(0, [0, 1, 2, 3].findIndex(function (lost) { return bare(lines[line + lost]).endsWith(opener); }));
-                    found.push({
-                        first: line,
-                        last: Math.min(lines.length - 1, line + lineBreaks(token.raw.trimEnd())),
-                        fenced: token.codeBlockStyle !== 'indented'
-                    });
+                    const block = linesOf(token, line);
+                    line = block.first;
+                    found.push({ ...block, fenced: token.codeBlockStyle !== 'indented' });
+                } else if (token.type === 'table') {
+                    tables.push({ ...linesOf(token, line), columns: token.header.length });
                 } else if (token.type === 'list') {
                     let at = line;
                     for (const item of token.items) {
@@ -46,7 +50,7 @@
         };
         const lexer = new marked.Lexer(new marked.Marked(...extensions).defaults);
         visit(lexer.blockTokens(source, []), 0);
-        return found;
+        return { code: found, tables: tables };
     }
 
     // A bare address, where a "$" can stand, as in "?$select=id&$filter=x". Brackets count
@@ -125,8 +129,10 @@
             });
             copied = end;
         };
+        const sourceStart = offsetMap.toOriginal(0);
+        const { code, tables } = blockLines(source, extensions);
         offsetMap.beginPass();
-        for (const block of codeBlockLines(source, extensions)) {
+        for (const block of code) {
             stashSpansUpTo(lineStarts[block.first]);
             copied = lineStarts[block.last + 1] - 1;
             processed += stashCodeAt(source.slice(lineStarts[block.first], copied), lineStarts[block.first]);
@@ -238,10 +244,32 @@
         // non-space, the closing `$` is preceded by a non-space and not
         // followed by a digit. Prices such as `$7,463 and $356` stay text.
         // So `$HOME/$USER` in prose is a formula. A code span and an address bind tighter
-        // than "$", so neither is inside a match.
-        const inlineMath = new RegExp('\\$(?=[^\\s$])((?:(?!MDCODE_\\d+_' + nonce + ')[^$\\n])*?[^\\s$])\\$(?!\\d)', 'g');
-        runPass(inlineMath, function (raw, expr, offset) {
-            return stashMath('inline', expr, raw, offset);
+        // than "$", so neither is inside a match. In a table row a "|" ends the cell, unless it
+        // is written as "\|" or gives the row more cells than the table has, as in |$P(A|B)$|0.3|.
+        const inlineMath = function (any, last) {
+            return new RegExp('\\$(?=[^\\s$])((?:(?!MDCODE_\\d+_' + nonce + ')' + any + ')*?' + last + ')\\$(?!\\d)', 'g');
+        };
+        const inText = inlineMath('[^$\\n]', '[^\\s$]');
+        const inRow = inlineMath('(?:\\\\\\||[^$|\\n])', '(?:\\\\\\||[^\\s$|])');
+        const cellsIn = function (line) {
+            const row = line.replace(/^(?:[\s>]|[-*+]\s|\d+[.)]\s)*/, '').trimEnd().replace(/\\\|/g, '');
+            return row.replace(/^\||\|$/g, '').split('|').length;
+        };
+        // Where the rows start now, and the columns of their table. Their lines are known in the source.
+        const rows = new Map();
+        let table = 0;
+        let start = 0;
+        do {
+            const at = offsetMap.toOriginal(start) - sourceStart;
+            while (table < tables.length && at >= lineStarts[tables[table].last + 1]) { table += 1; }
+            if (table === tables.length) { break; }
+            if (at >= lineStarts[tables[table].first]) { rows.set(start, tables[table].columns); }
+            start = processed.indexOf('\n', start) + 1;
+        } while (start > 0);
+        runPass(/[^\n]+/g, function (line, offset) {
+            return line.replace(rows.has(offset) && cellsIn(line) <= rows.get(offset) ? inRow : inText, function (raw, expr, at) {
+                return stashMath('inline', expr, raw, offset + at);
+            });
         });
 
         // marked turns the restored `\$` into `$` and `\\` into `\`. An address can hold escapes.

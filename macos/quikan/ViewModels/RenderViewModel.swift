@@ -2,6 +2,23 @@ import Combine
 import SwiftUI
 import WebKit
 
+enum ParagraphSpacing: String { case compact, normal, relaxed }
+
+struct ReadingStyle: Equatable {
+    let lineHeight: Double
+    let paragraphSpacing: ParagraphSpacing
+    let wrapCodeBlocks: Bool
+
+    static func load(from settings: UserDefaults) -> ReadingStyle {
+        let height = settings.double(forKey: "readingLineHeight")
+        return ReadingStyle(
+            lineHeight: (1.4...2).contains(height) ? (height * 10).rounded() / 10 : 1.6,
+            paragraphSpacing: ParagraphSpacing(rawValue: settings.string(forKey: "paragraphSpacing") ?? "") ?? .normal,
+            wrapCodeBlocks: settings.bool(forKey: "wrapCodeBlocks")
+        )
+    }
+}
+
 enum PreviewPageWidth {
     static let widthKey = "pageWidth"
     static let unlimitedKey = "pageWidthUnlimited"
@@ -60,7 +77,12 @@ class RenderViewModel: ObservableObject {
     }
 
     private(set) var isRendererReady = false
-    private var isScrollSyncEnabled = false
+    private var editorVisible = false
+    private var syncScrolling: Bool {
+        settings.object(forKey: "syncScrolling") == nil || settings.bool(forKey: "syncScrolling")
+    }
+    private var saveGeneration = 0
+    private var cancellingSaves = false
 
     /// What rendererDidLoad() draws: the content of the last render, or what was asked for
     /// while the renderer was not ready. Nil once the crash-loop guard has reset the preview.
@@ -136,6 +158,12 @@ class RenderViewModel: ObservableObject {
             fontSize = saved > 0 ? Self.clampedFontSize(saved) : 16
         }
 
+        onSettingChanged(.readingStyleChanged) { model, _ in model.applyReadingStyle() }
+        onSettingChanged(.syncScrollingChanged) { model, _ in model.applyScrollSync() }
+        // Cancel synchronously, before another window can deliver a stale capture.
+        NotificationCenter.default.publisher(for: .readingSavesCancelled, object: settings)
+            .sink { [weak self] _ in self?.cancelPendingSaves() }
+            .store(in: &cancellables)
         onSettingChanged(.pdfPageSizeChanged) { model, _ in model.applyPDFPageSize() }
         onSettingChanged(.previewFontsChanged) { model, _ in model.applyFonts() }
         onSettingChanged(.previewPageWidthChanged) { model, _ in model.applyPageWidth() }
@@ -307,6 +335,14 @@ class RenderViewModel: ObservableObject {
         if isRendererReady { applyBaseURL() }
     }
 
+    /// The reader asked for a reload. A new address is the only way to make the page
+    /// load a picture again, as with `media` in the Windows host's session.rs.
+    func reloadDocument(_ markdown: String) {
+        folderToken += 1
+        if isRendererReady { applyBaseURL() }
+        renderMarkdown(markdown)
+    }
+
     private func applyBaseURL() {
         // Relative resource URLs in the rendered HTML resolve against this base,
         // so `image.png` becomes `quikan-local://folder-1/image.png`. The handler
@@ -328,7 +364,11 @@ class RenderViewModel: ObservableObject {
         if isRendererReady {
             if let revision = displayedRevision, !awaitsNewDocument {
                 let outgoing = readingHistory
-                bridge?.replaceDocument { position in outgoing.save(position, revision: revision) }
+                let generation = saveGeneration
+                bridge?.replaceDocument { [weak self] position in
+                    guard self?.saveGeneration == generation else { return }
+                    outgoing.save(position, revision: revision)
+                }
             } else {
                 send(.newDocument)
             }
@@ -352,14 +392,28 @@ class RenderViewModel: ObservableObject {
         ReadingPosition.revision(of: markdown, bracketDelimiters: appliedBracketDelimiters)
     }
 
+    var documentURL: URL? { readingHistory.documentURL }
+
     func setReadingDocument(_ url: URL?) {
         readingHistory.setDocument(url)
     }
 
     func saveReadingPosition(_ position: ReadingPosition) {
         // A scroll during a slow redraw still belongs to the visible page.
-        guard let revision = displayedRevision else { return }
+        guard !cancellingSaves, let revision = displayedRevision else { return }
         readingHistory.save(position, revision: revision)
+    }
+
+    private func cancelPendingSaves() {
+        saveGeneration += 1
+        readingHistory.cancelSavedRestore()
+        guard let bridge else { return }
+        cancellingSaves = true
+        let generation = saveGeneration
+        bridge.cancelReadingSave { [weak self] in
+            guard self?.saveGeneration == generation else { return }
+            self?.cancellingSaves = false
+        }
     }
 
     /// The document on screen: its text, and the folder its relative links and
@@ -431,7 +485,7 @@ class RenderViewModel: ObservableObject {
     var onPreviewReloaded: (() -> Void)?
 
     func handlePreviewScroll(line: Double) {
-        guard !awaitsNewDocument else { return }
+        guard syncScrolling, !awaitsNewDocument else { return }
         onPreviewScroll?(line)
     }
 
@@ -447,16 +501,21 @@ class RenderViewModel: ObservableObject {
     /// enables it only while the editor pane is visible, so scrolling the
     /// preview in preview-only mode drives no editor.
     func setScrollSync(enabled: Bool) {
-        isScrollSyncEnabled = enabled
+        editorVisible = enabled
         applyScrollSync()
     }
 
     func syncPreview(toEditorLine line: Int, fraction: Double) {
+        guard syncScrolling else { return }
         send(.syncFromEditor(line: line, fraction: fraction))
     }
 
     private func applyScrollSync() {
-        send(.setScrollSyncEnabled(isScrollSyncEnabled))
+        send(.setScrollSyncEnabled(editorVisible && syncScrolling, tasksEditable: editorVisible))
+    }
+
+    private func applyReadingStyle() {
+        send(.setReadingStyle(ReadingStyle.load(from: settings)))
     }
 
     /// Once the guard has given up, new content (an edit, reloading the file,
@@ -601,6 +660,7 @@ class RenderViewModel: ObservableObject {
         }
         applyCurrentThemeAndFontSize()
         applyPageWidth()
+        applyReadingStyle()
         applyPDFPageSize()
         applyScrollSync()
         send(.setUILanguage(Self.rendererStrings))
@@ -616,7 +676,7 @@ class RenderViewModel: ObservableObject {
         if let markdown = lastRenderedMarkdown {
             // The saved place can be older than the text, and moving there would
             // take an open editor away from what is being written.
-            editorLeadsReload = hasDrawnDocument && onPreviewScroll != nil
+            editorLeadsReload = hasDrawnDocument && syncScrolling && onPreviewScroll != nil
             if hasDrawnDocument, !editorLeadsReload, pendingLine == nil, pendingAnchor == nil {
                 readingHistory.pageReloaded()
             }

@@ -62,6 +62,8 @@ export interface Hit {
   path: string;
   line: number;
   text: string;
+  /** How many matches start on this line. */
+  matches: number;
 }
 
 export interface SearchBatch {
@@ -76,7 +78,7 @@ export interface SearchDone {
 }
 
 /** What Rust did with a clicked link; see `Followed` in session.rs. */
-export type Followed = { kind: 'elsewhere' | 'open' } | { kind: 'here'; anchor: string | null };
+export type Followed = { kind: 'elsewhere' | 'open' | 'missing' } | { kind: 'here'; anchor: string | null };
 
 interface ReplacementPrompt { title: string; overwrite: string; cancel: string }
 

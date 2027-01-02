@@ -1,4 +1,4 @@
-import { applyTheme, showFontSize, showTheme, zoom } from './appearance';
+import { applyEditorStyle, applyTheme, showFontSize, showTheme, zoom } from './appearance';
 import { report } from './banner';
 import { keysOf, openReleases } from './commands';
 import './dividers';
@@ -10,7 +10,7 @@ import { scheduleFolderSearch, searchBatchReceived, searchDoneReceived } from '.
 import { getFolder, readFolderAgain } from './folderstate';
 import { t, type Key } from './i18n';
 import { invoke, listen } from './ipc';
-import { showPreview, toggleEditing } from './layout';
+import { toggleEditing } from './layout';
 import { showExportMenu, showThemeMenu, toggleMenu } from './menus';
 import { hideMenus } from './openmenus';
 import { print } from './output';
@@ -59,7 +59,7 @@ $('fileFilter').addEventListener('input', renderTree);
 $('closeFolder').onclick = closeFolder;
 $('save').onclick = () => void save();
 $('edit').onclick = toggleEditing;
-$('showPreview').onclick = showPreview;
+$('showPreview').onclick = toggleEditing;
 $('welcomeNew').onclick = () => void newDocument();
 $('welcomeOpen').onclick = () => void open('open_dialog');
 $('welcomeOpenFolder').onclick = () => void openFolder();
@@ -88,6 +88,7 @@ void loadRecentFolders();
 void showWelcomeRecent();
 updateTitle();
 showFontSize();
+applyEditorStyle();
 
 async function start() {
   await listen('document-changed', () => fileChanged(settings.autoReload));

@@ -108,6 +108,14 @@ final class EditorSearchControllerTests: XCTestCase {
         sut = nil
     }
 
+    /// The preview never showed ß as a match, so it must not be replaced either.
+    func test_replaceAll_leavesLettersThatOnlyFoldToTheQuery() {
+        textView.string = "Die Straße ist nass"
+        sut.search("ss", selecting: true)
+        XCTAssertEqual(sut.replaceAll(with: "SS"), 1)
+        XCTAssertEqual(textView.string, "Die Straße ist naSS")
+    }
+
     func test_search_selecting_picksFirstMatchAtOrAfterCaret() {
         textView.string = "one cat, two cat, three cat"
         textView.setSelectedRange(NSRange(location: 6, length: 0))

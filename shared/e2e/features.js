@@ -181,6 +181,16 @@ module.exports = async function () {
     over('mouseout', '#content a');
     over('mouseover', '#content p:last-child');
     assert.deepStrictEqual(seen(), ['a.md', '']);
+    // The menu can open without the pointer.
+    over('contextmenu', '#content a');
+    over('mouseover', '#content p:last-child');
+    assert.deepStrictEqual(seen(), ['a.md', '']);
+    // A link in a diagram has its address in xlink:href.
+    await render(w, '<svg><a xlink:href="b.md"><text>b</text></a></svg>\n');
+    over('contextmenu', '#content svg text');
+    over('mouseout', '#content svg text');
+    assert.deepStrictEqual(seen(), ['b.md', '']);
+    await render(w, '[a](a.md)\n\ntext\n');
     // Redrawn without the link, which reports no mouseout then.
     over('mouseover', '#content a');
     await render(w, 'text\n');
@@ -234,12 +244,23 @@ module.exports = async function () {
     ['a line of dashes that is no table rule', 7500, n => 'a\n|' + '-'.repeat(n) + 'x\n'],
     ['open footnotes', 5000, n => '[^'.repeat(n) + '\n'],
     ['open abbreviations', 5000, n => '*['.repeat(n) + '\n'],
+    // Each pair of "*" is a walk of its own, which must not push the paragraph's out of the cache.
+    ['emphasis all along a paragraph', 1250, n => Array.from({ length: n }, (_, i) => `k_${i}: v*${i} 12:01:00 :x${i}: `).join('')],
   ]) {
     await test(`${label}: a document four times as long takes about four times as long`, async () => {
       const { w } = await freshPage();
       await rendersInLinearTime(w, source, n, label);
     });
   }
+
+  // Only older WebKit is slow without it, so the time cannot be measured here.
+  await test('marked tries its block rules at the start of the text only', async () => {
+    const { w } = await freshPage();
+    const scanning = w.eval(`Object.values(marked.Lexer.rules.block).flatMap(rules => Object.entries(rules))
+      .filter(([, rule]) => rule instanceof RegExp && rule.source[0] === '^' && !rule.sticky).map(([name]) => name).join()`);
+    assert.strictEqual(scanning, '');
+    assert.ok(w.eval('marked.Lexer.rules.block.gfm.hr.sticky'), 'no rules found');
+  });
 
   await test('many headings of one name are not compared each with each', async () => {
     const { w } = await freshPage();
@@ -864,6 +885,20 @@ module.exports = async function () {
     assert.deepStrictEqual([...copy.querySelectorAll('input')].map((box) => box.disabled), [true, true, true, true, false]);
     w.Quikan.setScrollSyncEnabled(false);
     assert.deepStrictEqual(enabled(), [false, false, false, false, true]);
+  });
+
+  await test('tasks stay editable with scroll sync off, until the editor closes', async () => {
+    const { w } = await freshPage();
+    await render(w, '- [ ] one\n\n' + paragraphs(20));
+    fakeLayout(w);
+    w.Quikan.setScrollSyncEnabled(false, false, true);
+    w.Quikan.syncFromEditor(16, 0);
+    assert.strictEqual(w.scrollY, 0);
+    const box = w.document.querySelector('input');
+    box.click();
+    assert.strictEqual(w.__cap.taskToggled[0].checked, true);
+    w.Quikan.setScrollSyncEnabled(false);
+    assert.ok(box.disabled);
   });
 
   await test('tasks: unfinished markers and links leave neighboring tasks clickable', async () => {

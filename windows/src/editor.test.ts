@@ -168,8 +168,8 @@ it('follows the preview through a line that wraps over many rows', () => {
 it('goes on to the line once the heights above it are measured', async () => {
   const editor = newEditor();
   editor.load('a\nb\nc');
-  // Estimated, then measured a little better with every look.
-  const tops = [1000, 400, 410];
+  // Estimated, then measured.
+  const tops = [1000, 410];
   vi.spyOn(EditorView.prototype, 'lineBlockAt').mockImplementation(() =>
     ({ top: tops.length > 1 ? tops.shift() : tops[0], height: 40 }) as ReturnType<EditorView['lineBlockAt']>);
   const scroller = [...document.querySelectorAll('.cm-scroller')].at(-1)!;

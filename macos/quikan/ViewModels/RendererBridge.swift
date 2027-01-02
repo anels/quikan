@@ -26,7 +26,8 @@ enum RendererCommand: Equatable {
     /// The strings the page draws itself, keyed as `UI_DEFAULTS` in quikan-text.js.
     case setUILanguage([String: String])
     case setPDFPageSize(PDFPageSize)
-    case setScrollSyncEnabled(Bool)
+    case setReadingStyle(ReadingStyle)
+    case setScrollSyncEnabled(Bool, tasksEditable: Bool)
     case syncFromEditor(line: Int, fraction: Double)
     case search(query: String, scroll: Bool)
     case searchNext
@@ -48,6 +49,7 @@ protocol RendererBridge: AnyObject {
     /// Delivers a command in order. Never throws or blocks; a dead or missing
     /// page drops it, and the failure is only logged.
     func send(_ command: RendererCommand)
+    func cancelReadingSave(completion: @escaping @MainActor () -> Void)
     func returnToPlace(_ position: ReadingPosition, completion: @escaping @MainActor (ReadingPosition?) -> Void)
     func replaceDocument(captureOutgoing: @escaping @MainActor (ReadingPosition) -> Void)
 }
@@ -131,8 +133,16 @@ extension RendererCommand {
                 arguments: ["css": "@page { size: \(size.cssSize); margin: 15mm; }"],
                 name: "setPDFPageSize"
             )
-        case .setScrollSyncEnabled(let enabled):
-            return .init(body: "Quikan.setScrollSyncEnabled(enabled);", arguments: ["enabled": enabled])
+        case .setReadingStyle(let style):
+            return .init(body: "Quikan.setReadingStyle(style);", arguments: ["style": [
+                "lineHeight": style.lineHeight, "paragraphSpacing": style.paragraphSpacing.rawValue,
+                "wrapCodeBlocks": style.wrapCodeBlocks
+            ]])
+        case .setScrollSyncEnabled(let enabled, let tasksEditable):
+            return .init(
+                body: "Quikan.setScrollSyncEnabled(enabled, false, tasksEditable);",
+                arguments: ["enabled": enabled, "tasksEditable": tasksEditable]
+            )
         case .syncFromEditor(let line, let fraction):
             return .init(body: "Quikan.syncFromEditor(line, fraction);", arguments: ["line": line, "fraction": fraction])
         case .search(let query, let scroll):
@@ -180,6 +190,11 @@ final class WKWebViewRendererBridge: RendererBridge {
 
     init(webView: WKWebView) {
         self.webView = webView
+    }
+
+    func cancelReadingSave(completion: @escaping @MainActor () -> Void) {
+        guard let webView else { completion(); return }
+        webView.callAsyncJavaScript("Quikan.cancelReadingSave();", arguments: [:], in: nil, in: .page) { _ in completion() }
     }
 
     func replaceDocument(captureOutgoing: @escaping @MainActor (ReadingPosition) -> Void) {

@@ -48,11 +48,19 @@ describe('filterFiles', () => {
     const greek = [file('ΟΔΟΣ.md'), file('ΟΔΟΣΑ.md')];
     for (const query of ['ΟΔΟΣ', 'οδος', 'οδοσ']) expect(filterFiles(greek, query)).toEqual(greek);
   });
+
+  it('finds a name whether its accents are stored with the letter or after it', () => {
+    const files = ['r\u00e9sum\u00e9.md', 're\u0301sume\u0301.md', 'resume.md'].map(file);
+    for (const query of ['r\u00e9s', 're\u0301s', 'R\u00c9S', 'RE\u0301S']) {
+      expect(filterFiles(files, query), query).toEqual(expect.arrayContaining(files.slice(0, 2)));
+      expect(filterFiles(files, query), query).toHaveLength(2);
+    }
+  });
 });
 
 describe('groupHits', () => {
   it('groups by file in arrival order', () => {
-    const hit = (path: string, line: number): Hit => ({ path, line, text: 'x' });
+    const hit = (path: string, line: number): Hit => ({ path, line, text: 'x', matches: 1 });
     expect(groupHits([hit('b.md', 1), hit('a.md', 2), hit('b.md', 3)])).toEqual([
       { path: 'b.md', hits: [hit('b.md', 1), hit('b.md', 3)] },
       { path: 'a.md', hits: [hit('a.md', 2)] },

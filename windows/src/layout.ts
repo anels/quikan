@@ -3,6 +3,7 @@ import { $ } from './dom';
 import { refreshSearchLayout } from './findbar';
 import { editor, preview } from './panes';
 import { getDoc, isEditing, recordEditing } from './session';
+import { settings } from './settings';
 import { updateSidebar } from './sidebar';
 
 export function setEditing(value: boolean) {
@@ -14,7 +15,9 @@ export function setEditing(value: boolean) {
 
 /** Ctrl+E: shows or hides the editor while a document is open. */
 export function toggleEditing() {
-  if (getDoc()) setEditing(!isEditing());
+  if (!getDoc()) return;
+  setEditing(!isEditing());
+  settings.lastEditing = isEditing();
 }
 
 /** Leaves the editor when it hides the preview, for a jump inside the page. */
@@ -30,6 +33,18 @@ export const isSplitView = () => isEditing() && !$('preview').hidden;
 /** The page is laid out behind the editor as if it showed, and cannot tell. */
 export const tellInSight = () => preview.call('setInSight', !$('preview').hidden);
 
+export function applyScrollSync(editorLeads = false) {
+  if (isSplitView() && !settings.syncScrolling) {
+    // Tasks are still editable when the two panes scroll independently.
+    preview.call('setScrollSyncEnabled', false, false, true);
+  } else if (editorLeads) {
+    preview.call('setScrollSyncEnabled', true, true);
+    editor.reportScroll();
+  } else {
+    preview.call('setScrollSyncEnabled', isSplitView());
+  }
+}
+
 let searchedPanes = '';
 
 function layoutPanes() {
@@ -39,12 +54,7 @@ function layoutPanes() {
   $('preview').hidden = editorOnly();
   $('showPreview').hidden = !editorOnly();
   tellInSight();
-  if (isBack) {
-    preview.call('setScrollSyncEnabled', true, true);
-    editor.reportScroll();
-  } else {
-    preview.call('setScrollSyncEnabled', isSplitView());
-  }
+  applyScrollSync(isBack);
   // Only for other panes: a new search would start from the match in view and lose the one
   // the reader is on. The preview counts again by itself after each render.
   const panes = `${isEditing()} ${$('preview').hidden}`;

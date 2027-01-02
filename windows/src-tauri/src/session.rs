@@ -78,13 +78,19 @@ impl Session {
 
     /// The file to reread for the document `id`, or `None` when another one has
     /// taken its place: the UI drops that reply, so it must not be committed.
-    /// `fresh`: the pictures are to be loaded again as well.
-    pub(crate) fn reload_start(&mut self, id: u64, fresh: bool) -> Option<(PathBuf, ReadStart)> {
+    /// `fresh`: the reader asked, so the pictures are to be loaded again as well.
+    pub(crate) fn reload_start(&mut self, id: u64, fresh: bool) -> Option<(PathBuf, Read)> {
         let path = self.path.clone().filter(|_| id == self.token)?;
         if fresh {
             self.media += 1;
         }
-        Some((path, self.read_start()))
+        let start = self.read_start();
+        let read = if fresh {
+            Read::Follow(start)
+        } else {
+            Read::Reload(start)
+        };
+        Some((path, read))
     }
 
     /// Taken by an open before it reads. Commands run in parallel, so a slow
@@ -123,7 +129,7 @@ impl Session {
                     && folder.is_none_or(|id| self.workspace.as_ref().is_some_and(|w| w.id() == id))
                     && (self.path.as_ref() != Some(&path) || revision == self.revision)
             }
-            Read::Reload(start) => start == self.read_start(),
+            Read::Reload(start) | Read::Follow(start) => start == self.read_start(),
         };
         if !current {
             return false;
@@ -243,6 +249,8 @@ pub(crate) enum Read {
         folder: Option<u64>,
     },
     Reload(ReadStart),
+    /// A reload the reader asked for: where a link leads to another file by now, it goes there.
+    Follow(ReadStart),
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -254,6 +262,8 @@ pub(crate) enum Followed {
     Open,
     /// The link names the open document: only scroll.
     Here { anchor: Option<String> },
+    /// The note it names is not there.
+    Missing,
 }
 
 pub(crate) type Shared<'a> = State<'a, Mutex<Session>>;
@@ -273,13 +283,15 @@ pub(crate) fn commit_read(
     let (mut text, format) = document::decode(&bytes)?;
     let file_io = file_io(state);
     let _io = hold(&file_io);
-    let since = {
-        let mut session = lock_session(state);
-        if matches!(read, Read::Reload(_))
-            && session.save_target.as_ref().is_some_and(|p| p != &target)
-        {
+    if matches!(read, Read::Reload(_)) {
+        // Asked before the session is locked: a share can stall here.
+        let known = lock_session(state).save_target.clone();
+        if known.is_some_and(|known| !document::same_target(&known, &target)) {
             return Err(Error::Conflict);
         }
+    }
+    let since = {
+        let mut session = lock_session(state);
         if !session.commit(path.clone(), bytes, format, read) {
             return Ok(None);
         }
@@ -360,10 +372,17 @@ pub(crate) fn save_file(
             session.stale && approval.is_none(),
         )
     };
-    let target = target.unwrap_or_else(|| document::write_target(&path));
-    if document::write_target(&path) != target {
-        return Err(Error::Conflict);
+    let current = document::write_target(&path);
+    if let Some(known) = target.filter(|known| *known != current) {
+        if !document::same_target(&known, &current) {
+            return Err(Error::Conflict);
+        }
+        let mut session = lock_session(state);
+        if id == session.token {
+            session.save_target = Some(current.clone());
+        }
     }
+    let target = current;
     let written = if stale {
         Err(Error::Conflict)
     } else {
@@ -1154,6 +1173,145 @@ mod tests {
             drop(held);
             assert_eq!(seen, Ok(Some(false)));
         });
+    }
+
+    /// What `load` does without a window. Returns the text shown.
+    fn load(state: &Mutex<Session>, path: &Path, read: Read) -> Result<Option<String>, Error> {
+        let target = document::write_target(path);
+        let bytes = document::read_bytes(&target)?;
+        let committed = commit_read(state, path.to_path_buf(), target, bytes, read)?;
+        Ok(committed.map(|(_, text)| text))
+    }
+
+    fn load_again(state: &Mutex<Session>, fresh: bool) -> Result<Option<String>, Error> {
+        let id = lock_session(state).token;
+        let (path, read) = lock_session(state).reload_start(id, fresh).unwrap();
+        load(state, &path, read)
+    }
+
+    #[test]
+    fn a_rename_that_changes_only_the_case_keeps_save_and_reload_working() {
+        for (old, new, renamed) in [
+            ("notes/a.md", "notes/A.md", "notes/A.md"),
+            ("notes", "Notes", "Notes/a.md"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("notes").join("a.md");
+            std::fs::create_dir(dir.path().join("notes")).unwrap();
+            std::fs::write(&path, "one").unwrap();
+            if !dir.path().join("NOTES").exists() {
+                eprintln!("skipped: this file system tells upper from lower case");
+                return;
+            }
+            let state = Mutex::new(Session::default());
+            load(&state, &path, begin_open(&state)).unwrap().unwrap();
+            let id = lock_session(&state).token;
+            let rename = |from: &str, to: &str| {
+                std::fs::rename(dir.path().join(from), dir.path().join(to)).unwrap();
+            };
+            let spelled = || lock_session(&state).save_target.clone().unwrap();
+
+            rename(old, new);
+            save_file(&state, id, "two", None).expect("the same file");
+            assert_eq!(std::fs::read(&path).unwrap(), b"two");
+            let on_disk = std::fs::canonicalize(&path).unwrap();
+            assert!(on_disk.ends_with(renamed), "{on_disk:?} keeps its new name");
+            assert_eq!(spelled(), on_disk);
+
+            rename(new, old);
+            assert_eq!(load_again(&state, false).unwrap().unwrap(), "two");
+            assert_eq!(spelled(), std::fs::canonicalize(&path).unwrap());
+            assert_eq!(lock_session(&state).token, id, "still the same document");
+
+            // A change made with the rename is still asked about, and the answer counts.
+            rename(old, new);
+            std::fs::write(&path, "theirs").unwrap();
+            let Err(Error::ConfirmOverwrite(approval)) = save_file(&state, id, "mine", None) else {
+                panic!("must ask");
+            };
+            save_file(&state, id, "mine", Some(approval)).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), b"mine");
+        }
+    }
+
+    #[test]
+    fn a_file_whose_name_differs_only_in_case_is_another_one_where_case_counts() {
+        let dir = tempfile::tempdir().unwrap();
+        let (path, other) = (dir.path().join("a.md"), dir.path().join("A.md"));
+        std::fs::write(&path, "same").unwrap();
+        if other.exists() {
+            eprintln!("skipped: this file system takes upper and lower case for the same");
+            return;
+        }
+        std::fs::write(&other, "same").unwrap();
+        let link = dir.path().join("current.md");
+        symlink(&path, &link).unwrap();
+        let state = Mutex::new(Session::default());
+        load(&state, &link, begin_open(&state)).unwrap().unwrap();
+        let id = lock_session(&state).token;
+        std::fs::remove_file(&link).unwrap();
+        symlink(&other, &link).unwrap();
+        assert!(matches!(load_again(&state, false), Err(Error::Conflict)));
+        assert!(matches!(
+            save_file(&state, id, "mine", None),
+            Err(Error::Conflict)
+        ));
+        assert_eq!(std::fs::read(&other).unwrap(), b"same");
+    }
+
+    #[cfg(unix)]
+    use std::os::unix::fs::symlink;
+    #[cfg(windows)]
+    use std::os::windows::fs::symlink_file as symlink;
+
+    #[test]
+    fn only_a_reload_the_reader_asked_for_follows_a_link_to_another_file() {
+        // The document was opened through a link, or a link has taken its place.
+        for opened in ["current.md", "v1.md"] {
+            let dir = tempfile::tempdir().unwrap();
+            let at = |name: &str| dir.path().join(name);
+            std::fs::write(at("v1.md"), "version one").unwrap();
+            std::fs::write(at("v2.md"), "version two").unwrap();
+            // On Windows this needs Developer Mode or an elevated shell.
+            symlink(at("v1.md"), at("current.md")).unwrap();
+            let path = at(opened);
+            let state = Mutex::new(Session::default());
+            load(&state, &path, begin_open(&state)).unwrap().unwrap();
+            let id = lock_session(&state).token;
+            std::fs::remove_file(&path).unwrap();
+            symlink(at("v2.md"), &path).unwrap();
+            assert_eq!(changed_on_disk(&state, &path), Some(true));
+
+            // Nobody has seen the other file yet, so nothing is taken from it or saved to it.
+            for _ in 0..2 {
+                assert!(matches!(load_again(&state, false), Err(Error::Conflict)));
+                assert!(matches!(
+                    save_file(&state, id, "mine", None),
+                    Err(Error::Conflict)
+                ));
+            }
+            assert_eq!(lock_session(&state).disk, b"version one");
+            assert_eq!(std::fs::read(at("v2.md")).unwrap(), b"version two");
+
+            let shown = load_again(&state, true).expect("F5 follows the link");
+            assert_eq!(shown.unwrap(), "version two");
+            assert_eq!(lock_session(&state).token, id, "still the same document");
+            assert_eq!(load_again(&state, false).unwrap().unwrap(), "version two");
+            save_file(&state, id, "edited", None).unwrap();
+            assert_eq!(std::fs::read(at("v2.md")).unwrap(), b"edited");
+        }
+    }
+
+    #[test]
+    fn a_reload_the_reader_asked_for_is_dropped_after_a_save_too() {
+        let (_dir, path) = file_holding("old");
+        let state = Mutex::new(Session::default());
+        load(&state, &path, begin_open(&state)).unwrap().unwrap();
+        let id = lock_session(&state).token;
+        let (_, read) = lock_session(&state).reload_start(id, true).unwrap();
+        save_file(&state, id, "new", None).unwrap();
+        assert!(load(&state, &path, read).unwrap().is_none());
+        assert_eq!(lock_session(&state).disk, b"new");
     }
 
     #[test]

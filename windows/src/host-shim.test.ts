@@ -35,6 +35,26 @@ it('only prints the version authorized by the host', async () => {
   expect(log).toEqual(['print']);
 });
 
+it('tags only reading positions saved after the history was cleared', async () => {
+  const cancel = vi.fn();
+  load({ cancelReadingSave: cancel });
+  const posted = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+  try {
+    const { messageHandlers } = (window as unknown as {
+      webkit: { messageHandlers: Record<string, { postMessage(body: unknown): void }> };
+    }).webkit;
+    messageHandlers.readingPositionSaved.postMessage({ ratio: 0.3 });
+    send('cancelReadingSave', 'new');
+    await settle();
+    expect(cancel).toHaveBeenCalledOnce();
+    messageHandlers.readingPositionSaved.postMessage({ ratio: 0.5 });
+    messageHandlers.jumped.postMessage({ ratio: 0.7 });
+    expect(posted.mock.calls.map(([message]) => message.body.generation)).toEqual([undefined, 'new', undefined]);
+  } finally {
+    posted.mockRestore();
+  }
+});
+
 it('passes a call on its list on to the renderer', async () => {
   const math: unknown[] = [];
   load({ setMathOptions: (options: unknown) => { math.push(options); } });
