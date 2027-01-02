@@ -153,7 +153,9 @@
         // Same whitespace rules as the editor side (EditorSearchController): a
         // run of whitespace may cross one newline but not a blank line, and
         // not the \u0000 that marks a block boundary.
-        const pattern = new RegExp(words.join('(?:[^\\S\\u0000\\r\\n]*(?:\\r\\n|\\r|\\n)[^\\S\\u0000\\r\\n]*|[^\\S\\u0000\\r\\n]+)'), 'giu');
+        // The lookbehind always holds. Without one, WebKit on macOS 15 misses the match after an emoji
+        // and a space.
+        const pattern = new RegExp('(?<![^\\s\\S])' + words.join('(?:[^\\S\\u0000\\r\\n]*(?:\\r\\n|\\r|\\n)[^\\S\\u0000\\r\\n]*|[^\\S\\u0000\\r\\n]+)'), 'giu');
         const matches = [];
         let m;
         while ((m = pattern.exec(text)) !== null) {
