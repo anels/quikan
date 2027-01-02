@@ -322,7 +322,6 @@ final class PreviewFilesTests: XCTestCase {
         let point = web.convert(NSPoint(x: at[0], y: at[1]), to: nil)
         var item: NSMenuItem?
         var isOurs = false
-        var menusShown = 0
         let token = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
             guard let menu = note.object as? NSMenu else { return }
             // The menu is not open yet, so it cannot be closed here.
@@ -335,18 +334,19 @@ final class PreviewFilesTests: XCTestCase {
                 }
                 menu.cancelTrackingWithoutAnimation()
                 timer.invalidate()
-                menusShown += 1
             }, forMode: .common)
         }
         defer { NotificationCenter.default.removeObserver(token) }
-        // Until WebKit has painted the page, the menu is the one for no link.
-        for attempt in 1...20 where item == nil {
+        // Before WebKit paints the link, a click can open a background menu or no menu at all.
+        for _ in 0..<20 where item == nil {
             for type in [NSEvent.EventType.rightMouseDown, .rightMouseUp] {
                 preview.window.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(
                     with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                     windowNumber: preview.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
             }
-            try await waitUntil { menusShown == attempt }
+            for _ in 0..<20 where item == nil {
+                try await Task.sleep(for: .milliseconds(25))
+            }
         }
         XCTAssertNotNil(item, "no Copy Link in the menu")
         return isOurs ? pasteboard.string(forType: .string) : nil
