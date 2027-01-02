@@ -234,12 +234,23 @@ module.exports = async function () {
     ['a line of dashes that is no table rule', 7500, n => 'a\n|' + '-'.repeat(n) + 'x\n'],
     ['open footnotes', 5000, n => '[^'.repeat(n) + '\n'],
     ['open abbreviations', 5000, n => '*['.repeat(n) + '\n'],
+    // Each pair of "*" is a walk of its own, which must not push the paragraph's out of the cache.
+    ['emphasis all along a paragraph', 1250, n => Array.from({ length: n }, (_, i) => `k_${i}: v*${i} 12:01:00 :x${i}: `).join('')],
   ]) {
     await test(`${label}: a document four times as long takes about four times as long`, async () => {
       const { w } = await freshPage();
       await rendersInLinearTime(w, source, n, label);
     });
   }
+
+  // Only older WebKit is slow without it, so the time cannot be measured here.
+  await test('marked tries its block rules at the start of the text only', async () => {
+    const { w } = await freshPage();
+    const scanning = w.eval(`Object.values(marked.Lexer.rules.block).flatMap(rules => Object.entries(rules))
+      .filter(([, rule]) => rule instanceof RegExp && rule.source[0] === '^' && !rule.sticky).map(([name]) => name).join()`);
+    assert.strictEqual(scanning, '');
+    assert.ok(w.eval('marked.Lexer.rules.block.gfm.hr.sticky'), 'no rules found');
+  });
 
   await test('many headings of one name are not compared each with each', async () => {
     const { w } = await freshPage();

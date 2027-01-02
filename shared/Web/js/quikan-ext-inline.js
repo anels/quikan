@@ -20,6 +20,8 @@
                     // The same text in another string: comparing with that one each time costs its length.
                     walks[i].base = base;
                     walk = walks[i].need <= need ? walks[i] : null;
+                    // Kept in front, or the walks inside it push this one out.
+                    walks.unshift(walks.splice(i, 1)[0]);
                     break;
                 }
             }

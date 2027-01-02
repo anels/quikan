@@ -27,6 +27,21 @@
         });
     }
 
+    // marked matches its block rules against the whole rest of the document. Older WebKit (18, on
+    // macOS 15) goes through all of it for some of them, even after ^, which is quadratic.
+    // A sticky rule is tried at the start only.
+    for (const rules of Object.values(marked.Lexer.rules.block)) {
+        for (const [name, rule] of Object.entries(rules)) {
+            if (!(rule instanceof RegExp) || rule.source[0] !== '^') { continue; }
+            const sticky = new RegExp(rule, rule.flags + 'y');
+            sticky.exec = function (src) {
+                this.lastIndex = 0; // a match leaves it at its end
+                return RegExp.prototype.exec.call(this, src);
+            };
+            rules[name] = sticky;
+        }
+    }
+
     // The start of a line that necessarily ends a marked paragraph (just after
     // the previous newline). Same as the part of vendor/marked.min.js's GFM
     // paragraph rules that replaces lines that cannot continue a paragraph:

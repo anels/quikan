@@ -99,7 +99,12 @@ async function connect() {
   ws.onclose = () => { for (const done of waiting.values()) done({ error: { message: 'app closed' } }); };
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
-    if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); return; }
+    if (m.id) {
+      const done = waiting.get(m.id);
+      if (typeof done === 'function') done(m);
+      waiting.delete(m.id);
+      return;
+    }
     if (m.method === 'Runtime.executionContextCreated') contexts.push({ id: m.params.context.id, sessionId: m.sessionId });
     if (m.method === 'Target.attachedToTarget') void send('Runtime.enable', {}, m.params.sessionId);
   };
@@ -471,12 +476,16 @@ try {
   const editorLine = () => main(`(() => { const top = document.querySelector('#editor .cm-scroller').getBoundingClientRect().top;
     const line = [...document.querySelectorAll('#editor .cm-line')].find((e) => e.getBoundingClientRect().bottom > top + 1 && /^L[0-9]/.test(e.textContent));
     return line ? parseInt(line.textContent.slice(1), 10) : null; })()`);
+  // The line at the top of the preview: a jump into a long page can stop a little short of the one asked for.
+  const readLine = () => preview(`parseInt([...document.querySelectorAll('#content p')].find((p) => p.getBoundingClientRect().bottom > 1).textContent.slice(1), 10)`);
   const shown = [];
   for (const asked of [1501, 2101, 2701]) {
     // A document of its own each time: the heights are known once a place was shown.
     await openDoc('long-' + asked, long);
     await preview(`[...document.querySelectorAll('#content p')].find((p) => p.textContent.startsWith('L${asked} ')).scrollIntoView()`);
     await sleep(500);
+    const read = await readLine();
+    await send('Emulation.setCPUThrottlingRate', { rate: 4 });
     // Busy from the next task on, so that the preview's line arrives before the editor has measured its lines, as on a slow machine.
     await main(`new Promise((done) => {
       const next = new MessageChannel();
@@ -485,10 +494,11 @@ try {
       next.port2.postMessage(0);
     })`);
     await sleep(600);
-    shown.push(asked, await editorLine());
+    shown.push([asked, read, await editorLine()]);
+    await send('Emulation.setCPUThrottlingRate', { rate: 1 });
   }
-  // Two lines of slack: there is a blank line between paragraphs.
-  check('the editor opens at the line being read', shown.every((line, i) => i % 2 === 0 || Math.abs(line - shown[i - 1]) <= 2), shown);
+  check('the editor opens at the line being read', shown.every(([, read, line]) => line === read), JSON.stringify(shown));
+  console.log('asked, read, editor', JSON.stringify(shown));
 
   // From the preview, where the reader's focus is: the shim must pass the key on.
   await preview(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1', cancelable: true }))`);
