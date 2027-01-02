@@ -48,7 +48,7 @@ describe('a file of the folder in a new window', () => {
     typeIn('workspaceSearch', 'alpha');
     await until(() => asked().includes('workspace_search'));
     (backend.events['workspace-search-batch'] as unknown as (event: { payload: unknown }) => void)(
-      { payload: { generation: 1, hits: [{ path: 'b.md', line: 1, text: 'alpha' }] } });
+      { payload: { generation: 1, hits: [{ path: 'b.md', line: 1, text: 'alpha', matches: 1 }] } });
     await until(() => $('searchResults').querySelector('.search-hit') !== null);
     ctrlClick($('searchResults').querySelector('.search-hit')!);
     await settle();

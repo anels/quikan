@@ -16,7 +16,7 @@
         lastHoveredHref = null;
         postToHost('linkHovered', '');
     }
-    document.addEventListener('mouseover', function (e) {
+    function hover(e) {
         const link = e.target.closest('a[href]');
         // A link that a render removed has sent no mouseout.
         if (!link) { endHover(); return; }
@@ -24,7 +24,10 @@
         if (href === lastHoveredHref) { return; }
         lastHoveredHref = href;
         postToHost('linkHovered', href);
-    });
+    }
+    document.addEventListener('mouseover', hover);
+    // A menu opened without the pointer: the Mac's Copy Link asks which link it is for.
+    document.addEventListener('contextmenu', hover);
     document.addEventListener('mouseout', function (e) {
         if (e.target.closest('a[href]')) { endHover(); }
     });

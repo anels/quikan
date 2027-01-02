@@ -23,24 +23,31 @@ function prepareWebDir(keepShiki) {
 
 // A stand-in Mermaid (the real one needs drawing APIs jsdom lacks): it loads
 // like the real script, on demand, and "draws" by putting an <svg> in place.
-// Like the real library it marks a node processed before drawing and keeps
+// Like the real library it marks a node processed before its turn comes and keeps
 // going after one fails; the failed node is wiped on purpose, so the test
 // pins that the shown source comes from mermaidSources, not from leftovers.
 // Without suppressErrorRendering the real one leaves its own error picture there.
+// Each loaded copy draws one diagram after another, whichever call asked for it, so one
+// that waits for a picture (HANGS) stops the rest. window.__pictureCame() lets it go on.
 const WEB_DIR_FAKE_MERMAID = prepareWebDir(false);
 require('fs').writeFileSync(path.join(WEB_DIR_FAKE_MERMAID, 'vendor', 'mermaid.min.js'),
   'window.mermaid = { initialize: function (o) { this.options = o; }, run: function (o) {' +
   ' var picture = this.options.suppressErrorRendering ? "" : "<svg></svg>";' +
-  ' return new Promise(function (done, fail) { setTimeout(function () {' +
+  ' var nodes = o.nodes.filter(function (n) { return !n.getAttribute("data-processed"); });' +
+  ' nodes.forEach(function (n) { n.setAttribute("data-processed", "true"); });' +
+  ' var hanging = nodes.find(function (n) { return /HANGS/.test(n.textContent); });' +
+  ' return this.queue = Promise.resolve(this.queue).catch(function () {}).then(function () {' +
+  '  if (!hanging) { return; }' +
+  '  return new Promise(function (go) { window.__pictureCame = go; }).then(function () { hanging.innerHTML = "<svg></svg>"; });' +
+  ' }).then(function () { return new Promise(function (done, fail) { setTimeout(function () {' +
   ' var first = null;' +
-  ' o.nodes.forEach(function (n) {' +
-  '  if (n.getAttribute("data-processed")) { return; }' +
-  '  n.setAttribute("data-processed", "true");' +
+  ' nodes.forEach(function (n) {' +
+  '  if (n === hanging) { return; }' +
   '  var text = n.textContent;' +
   '  if (/BROKEN/.test(text)) { n.innerHTML = picture; first = first || new Error("Parse error on line 2: " + text); return; }' +
   '  n.innerHTML = "<svg></svg>";' +
   ' });' +
-  ' if (first) { fail(first); } else { done(); } }, 50); }); } };');
+  ' if (first) { fail(first); } else { done(); } }, 50); }); }); } };');
 
 const settle = ms => new Promise(r => setTimeout(r, ms));
 
@@ -114,6 +121,8 @@ async function freshPage(opts) {
   vc.on('error', (...a) => errors.push(a.join(' ')));
   const dom = await JSDOM.fromFile(webDir + '/renderer.html', {
     resources: 'usable', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+    // jsdom has no layout to observe; ScrollSyncTests.swift checks what this is for.
+    beforeParse: window => { window.ResizeObserver = class { observe() {} }; },
   });
   const w = dom.window;
   pages.push({ w, errors });

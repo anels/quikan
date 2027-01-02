@@ -5,6 +5,8 @@ import { el } from './dom';
 const chevronIcon = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>';
 
 interface TreeRowOptions {
+  /** Tells the row apart from the others when the tree is drawn again. */
+  key: string;
   depth: number;
   title: string;
   tooltip: string;
@@ -15,8 +17,9 @@ interface TreeRowOptions {
   fold?: { expanded: boolean; onToggle: () => void };
 }
 
-export function treeRow({ depth, title, tooltip, detail, onClick, fold }: TreeRowOptions) {
+export function treeRow({ key, depth, title, tooltip, detail, onClick, fold }: TreeRowOptions) {
   const row = el('div', { className: 'toc-row' });
+  row.dataset.key = key;
   row.style.paddingLeft = `${4 + depth * 12}px`;
   if (fold) {
     const chevron = el('button', { className: 'toc-chevron' + (fold.expanded ? '' : ' collapsed') });
@@ -33,4 +36,18 @@ export function treeRow({ depth, title, tooltip, detail, onClick, fold }: TreeRo
   button.onclick = onClick;
   row.append(button);
   return { row, title: button };
+}
+
+/** Draws the tree again. Its rows are new, so a button that had the focus hands it to the
+ * same one of the same row. */
+export function replaceRows(tree: HTMLElement, rows: HTMLElement[]) {
+  const focused = tree.contains(document.activeElement) ? document.activeElement : null;
+  const key = focused?.closest<HTMLElement>('.toc-row')?.dataset.key;
+  const wasChevron = focused?.classList.contains('toc-chevron');
+  tree.replaceChildren(...rows);
+  if (key === undefined) return;
+  const row = rows.find((row) => row.dataset.key === key);
+  // A row with nothing left to fold has only its title.
+  const button = (wasChevron && row?.querySelector<HTMLElement>('.toc-chevron')) || row?.querySelector<HTMLElement>('.toc-title');
+  button?.focus({ preventScroll: true });
 }

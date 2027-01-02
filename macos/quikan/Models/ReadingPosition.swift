@@ -7,8 +7,22 @@ struct ReadingPosition: Equatable {
         let at: Int
         let nth: Int
         let ratio: Double
+        /// The page's digest of the block, which finds it again after the text changed.
+        let signature: String?
 
-        var payload: [String: Any] { ["at": at, "nth": nth, "ratio": ratio] }
+        var payload: [String: Any] {
+            var fields: [String: Any] = ["at": at, "nth": nth, "ratio": ratio]
+            fields["signature"] = signature
+            return fields
+        }
+    }
+
+    /// The form of `digest` in quikan-text.js. Anything else could be the block's text.
+    private static func signature(_ value: Any?) -> String? {
+        guard let value = value as? String,
+              value.range(of: #"\A[0-9a-z]{1,7}\.[0-9a-z]{1,7}\.[0-9]{1,10}\z"#, options: .regularExpression) != nil
+        else { return nil }
+        return value
     }
 
     static func revision(of text: String, bracketDelimiters: Bool = false) -> Data {
@@ -31,7 +45,7 @@ struct ReadingPosition: Equatable {
                   let at = anchor["at"] as? Int, at >= 0,
                   let nth = anchor["nth"] as? Int, nth >= 0,
                   let offset = anchor["ratio"] as? Double, (0...1).contains(offset) else { return nil }
-            return Anchor(at: at, nth: nth, ratio: offset)
+            return Anchor(at: at, nth: nth, ratio: offset, signature: Self.signature(anchor["signature"]))
         }
     }
 
@@ -44,7 +58,7 @@ struct ReadingPosition: Equatable {
 final class ReadingHistory {
     private static let key = "readingPositions"
     private let settings: UserDefaults
-    private var documentURL: URL?
+    private(set) var documentURL: URL?
     private var path: String? { documentURL?.standardizedFileURL.path }
     private var pendingOpen = true
     private var fragmentRevision: Data?

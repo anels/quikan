@@ -1,6 +1,6 @@
 import { $ } from './dom';
 import { applyFonts, applyFontSize, applyFrontMatter, applyMathOptions, applyPageWidth, applyRendererLanguage, applyTheme } from './appearance';
-import { showBanner } from './banner';
+import { report, showBanner } from './banner';
 import type { PreviewMessage } from './bridge';
 import { changesSeen, sendChanges } from './changes';
 import { finishPreviewNavigation, open, restorePlace, showPreviewStopped } from './documents';
@@ -121,5 +121,5 @@ async function follow(href: string) {
   else if (link.kind === 'here') {
     if (link.anchor) preview.call('scrollToAnchor', link.anchor, true);
     else preview.call('toTop');
-  }
+  } else if (link.kind === 'missing') report('target_missing');
 }

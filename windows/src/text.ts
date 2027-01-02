@@ -57,6 +57,18 @@ export function insertLink(text: string, from: number, to: number): Edit {
 
 const markerRuns = (text: string, char: string) => text.split(new RegExp(`[^${char}]+`)).map((part) => part.length);
 
+/** Whether the markers at both ends of `content` belong to two spans, one that ends in it and one that begins in it. */
+function joinsTwoSpans(content: string, char: string, holds: (count: number) => boolean, markersAreSelected: boolean): boolean {
+  // CommonMark's flanking rule: which side of a run its text is on.
+  const faces = (near: string, far: string) => /\S/.test(near) && (!/[\p{P}\p{S}]/u.test(near) || !/[^\s\p{P}\p{S}]/u.test(far));
+  const runs = [...content.matchAll(new RegExp(`(?<=(.?))[${char}]+(?=(.?))`, 'gsu'))].filter(([run]) => holds(run.length))
+    .map(([, before, after]) => ({ opens: faces(after, before), closes: faces(before, after) }));
+  const first = runs[0], last = runs.at(-1);
+  if (runs.length < 2 || !first.closes || !last!.opens) return false;
+  // A run between two letters can be either. Around a selection the markers are more likely those of the last press.
+  return markersAreSelected || (!first.opens && !last!.closes);
+}
+
 /** Wraps or unwraps `marker`; pressing the shortcut twice undoes it. */
 export function toggleWrapper(marker: string, text: string, from: number, to: number): Edit {
   const m = marker.length;
@@ -74,7 +86,7 @@ export function toggleWrapper(marker: string, text: string, from: number, to: nu
     }
     // Alternate delimiters preserve two existing spans instead of joining their markers.
     if ((marker === '*' || marker === '**') && (inside || outside) &&
-        markerRuns(inside ? inner : selected, marker[0]).filter(holds).length >= 2) {
+        joinsTwoSpans(inside ? inner : selected, marker[0], holds, inside)) {
       const start = inside ? from : from - m;
       const end = inside ? to : to + m;
       return { from: start, to: end, insert: alternate + text.slice(start, end) + alternate, anchor: start + m, head: end + m };

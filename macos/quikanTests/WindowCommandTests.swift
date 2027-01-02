@@ -405,4 +405,110 @@ final class WindowCommandTests: XCTestCase {
 
         try await waitUntil { self.searchFields(in: front) == before + 1 }
     }
+
+    func test_duplicate_hasTheLastKeystroke() async throws {
+        let (front, _) = try await open("text", isKey: true)
+        choose("Toggle Editor Mode")
+        try await waitUntil { self.editor(in: front) != nil }
+        try XCTUnwrap(editor(in: front)).insertText("7", replacementRange: NSRange(location: 0, length: 0))
+
+        let requests = posted(.openNewDocumentWindow) { choose("Duplicate") }
+
+        XCTAssertEqual((requests.first?.userInfo?["duplicate"] as? DocumentViewModel.Duplicate)?.text, "7text")
+    }
+
+    // MARK: - the focus after a palette
+
+    private func press(_ characters: String, _ code: UInt16, in window: NSWindow) throws {
+        window.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: characters,
+            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)))
+    }
+
+    private func openWithFocusedEditor(_ text: String) async throws -> (CommandWindow, NSTextView, DocumentSession) {
+        let (front, url) = try await open(text, isKey: true)
+        choose("Toggle Editor Mode")
+        try await waitUntil { self.editor(in: front) != nil }
+        let textView = try XCTUnwrap(editor(in: front))
+        XCTAssertTrue(front.makeFirstResponder(textView))
+        return (front, textView, try XCTUnwrap(DocumentSession.session(showing: XCTUnwrap(url))))
+    }
+
+    /// Opens a palette, then types a command and presses Return, or Escape for nil.
+    private func usePalette(_ opener: String = "Command Palette…", for command: String?,
+                            in window: NSWindow, _ session: DocumentSession) async throws {
+        let before = fieldEditor(in: window)?.delegate
+        choose(opener)
+        try await waitUntil { self.fieldEditor(in: window).map { $0.delegate !== before } ?? false }
+        let field = fieldEditor(in: window)?.delegate as? NSView
+        if let command {
+            fieldEditor(in: window)?.insertText(command, replacementRange: NSRange(location: NSNotFound, length: 0))
+            // Return runs the first row, so the list must be down to this one.
+            try await waitUntil {
+                self.views(NSScrollView.self, in: window.contentView).contains {
+                    $0.frame.width == 480 && ($0.documentView?.frame.height ?? 0) < 60
+                }
+            }
+            try press("\r", 36, in: window)
+        } else {
+            try press("\u{1b}", 53, in: window)
+        }
+        // It fades out, and could take the focus with it when it goes.
+        try await waitUntil { session.palette == nil && field?.window == nil }
+    }
+
+    private func fieldEditor(in window: NSWindow) -> NSTextView? {
+        (window.firstResponder as? NSTextView).flatMap { $0.isFieldEditor ? $0 : nil }
+    }
+
+    func test_closedPalette_givesTheFocusBack() async throws {
+        let (front, textView, session) = try await openWithFocusedEditor("text")
+        session.openFolder(try makeTemporaryDirectory())
+        front.makeFirstResponder(textView)
+        for opener in ["Command Palette…", "Open Quickly…"] {
+            try await usePalette(opener, for: nil, in: front, session)
+            XCTAssertTrue(front.firstResponder === textView, opener)
+        }
+        try press("8", 28, in: front)
+        XCTAssertEqual(textView.string, "8text")
+
+        // The Find field shares its text view with the palette's field.
+        choose("Find…")
+        try await waitUntil { self.fieldEditor(in: front) != nil }
+        let field = fieldEditor(in: front)?.delegate as? NSTextField
+        session.search.text = "find"
+        try await waitUntil { field?.stringValue == "find" }
+        // Not Escape, which the Find bar can take as well.
+        try await usePalette(for: "Reset Font Size", in: front, session)
+        XCTAssertNotNil(field)
+        try await waitUntil { self.fieldEditor(in: front)?.delegate === field }
+    }
+
+    func test_insertLinkFromThePalette_waitsForTheAddressInTheEditor() async throws {
+        let (front, textView, session) = try await openWithFocusedEditor("text")
+        textView.setSelectedRange(NSRange(location: 0, length: 4))
+        try await usePalette(for: "Insert Link", in: front, session)
+        try await waitUntil { textView.string == "[text]()" }
+        try press("8", 28, in: front)
+        XCTAssertEqual(textView.string, "[text](8)")
+    }
+
+    func test_findFromThePalette_searchesTheEditorThatHadTheFocus() async throws {
+        let (front, textView, session) = try await openWithFocusedEditor("one two")
+        try await usePalette(for: "Find…", in: front, session)
+        XCTAssertTrue(session.search.isVisible)
+        XCTAssertEqual(session.search.target, .editor)
+        // The command's own move of the focus wins.
+        try await waitUntil { self.fieldEditor(in: front) != nil }
+
+        session.search = SearchBarState()
+        try await waitUntil { self.fieldEditor(in: front) == nil }
+        front.makeFirstResponder(textView)
+        textView.setSelectedRange(NSRange(location: 4, length: 3))
+        try await usePalette(for: "Find and Replace…", in: front, session)
+        XCTAssertEqual(session.search.target, .editor)
+        XCTAssertEqual(session.search.text, "two")
+        try await waitUntil { self.fieldEditor(in: front) != nil }
+    }
 }

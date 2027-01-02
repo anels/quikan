@@ -47,6 +47,34 @@
     // can wipe the node, and the error block shows the source back.
     const mermaidSources = new WeakMap();
 
+    const isUndrawn = function (el) { return el.getAttribute('data-processed') !== 'true'; };
+
+    // A diagram that loads a picture which never arrives would otherwise hold the reading
+    // position, the next diagrams and the print queue for good.
+    const DRAW_STALL_SECONDS = 10;
+    // For the rest of a page where one has stalled. The Windows export waits 30 seconds in all.
+    const NEXT_STALL_SECONDS = 2;
+
+    // Resolves to true once no diagram of these has been started for that long, or for a second
+    // when their page is gone.
+    function stalled(targets, seconds) {
+        return new Promise(function (resolve) {
+            let undrawn = -1;
+            let quiet = 0;
+            const check = function () {
+                const now = targets.filter(isUndrawn).length;
+                quiet = now === undrawn ? quiet + 1 : 0;
+                undrawn = now;
+                if (quiet >= (targets.some(function (el) { return el.isConnected; }) ? seconds : 1)) {
+                    resolve(true);
+                } else {
+                    setTimeout(check, 1000);
+                }
+            };
+            check();
+        });
+    }
+
     // Built with textContent, never innerHTML: the message comes from the
     // library and the source from the document.
     function showMermaidError(el, error) {
@@ -75,11 +103,12 @@
         }
     }
 
-    const isUndrawn = function (el) { return el.getAttribute('data-processed') !== 'true'; };
+    // The newest run, of whichever page. They all share the library's queue, so each waits for the last.
+    let latestRun = null;
 
-    // Draws the page's new diagrams after earlierRun, the draw the last render left under
-    // way (or null), and keeps the reading position until they are in.
-    function drawDiagrams(contentEl, earlierRun) {
+    // Draws the page's new diagrams and keeps the reading position until they are in. earlierRun
+    // is the draw the last render left under way (or null).
+    function drawDiagrams(contentEl, earlierRun, stallSeconds = DRAW_STALL_SECONDS) {
         // Without diagrams the page has its final height and the hold ends on the way out.
         // Reused diagrams carry data-processed, so only undrawn ones need work.
         const targets = Array.prototype.filter.call(contentEl.querySelectorAll('.mermaid'), isUndrawn);
@@ -99,7 +128,7 @@
             refreshSearch();
             releaseWhenDrawn(contentEl);
         };
-        const run = Promise.resolve(earlierRun).then(ensureMermaid).then(function () {
+        const run = Promise.resolve(latestRun).then(ensureMermaid).then(function () {
             const current = targets.filter(function (el) { return el.isConnected && isUndrawn(el); });
             if (current.length === 0) { return undefined; }
             current.forEach(function (el) { mermaidSources.set(el, el.textContent); });
@@ -107,22 +136,37 @@
             // fold one that is being drawn, so every block gets the class.
             const measured = current.map(function (el) { return el.closest('#content > *'); });
             measured.forEach(function (block) { block.classList.add('quikan-measured'); });
-            return mermaid.run({ nodes: current }).catch(function (e) {
-                // Mermaid marks a node processed before drawing it, leaves no
-                // svg when one fails (suppressErrorRendering), draws the rest,
-                // and throws the first error at the end. So the failed ones are
-                // exactly the nodes still without an svg.
-                console.warn('Mermaid render error:', e);
-                // Only the first failed block can show the message.
+            let gaveUp = false;
+            // One at a time, so that a run given up takes no diagram the next one is to draw.
+            const drawing = (async function () {
+                // Only the first failed block shows the message.
                 let reported = false;
-                current.forEach(function (el) {
-                    if (el.isConnected && !el.querySelector('svg')) {
-                        showMermaidError(el, reported ? null : e);
-                        reported = true;
+                for (const el of current) {
+                    if (gaveUp) { return; }
+                    if (!el.isConnected || !isUndrawn(el)) { continue; }
+                    try {
+                        await mermaid.run({ nodes: [el] });
+                    } catch (e) {
+                        console.warn('Mermaid render error:', e);
+                        if (el.isConnected) {
+                            showMermaidError(el, reported ? null : e);
+                            reported = true;
+                        }
                     }
-                });
-            }).then(function () {
+                }
+            })();
+            return Promise.race([drawing, stalled(current, stallSeconds)]).then(function (isStalled) {
                 measured.forEach(function (block) { block.classList.remove('quikan-measured'); });
+                if (!isStalled) { return; }
+                gaveUp = true;
+                // Mermaid draws everything in one queue, which now waits with the stalled diagram.
+                // A fresh copy of the library has its own.
+                mermaidLoading = null;
+                window.mermaid = null;
+                if (S.diagramsRun === run) {
+                    S.diagramsRun = null;
+                    drawDiagrams(contentEl, null, NEXT_STALL_SECONDS);
+                }
             });
         }).then(diagramsDone, function (e) {
             // The library itself did not load; the source stays as text.
@@ -130,6 +174,7 @@
             diagramsDone();
         });
         S.diagramsRun = run;
+        latestRun = run;
     }
 
     Object.assign(P, {

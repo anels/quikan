@@ -7,13 +7,13 @@ enum PDFOutlineWriter {
     /// Returns false when the outline could not be written (the PDF cannot be
     /// read back or replaced, or no heading was found on any page); true when
     /// there was nothing to do or the outline landed. Callers surface a failure.
-    static func write(_ headings: [TOCItem], to url: URL) -> Bool {
+    static func write(_ headings: [TOCItem], contentsAfter: [Int] = [], to url: URL) -> Bool {
         // No headings means nothing to do, not a failure.
         guard !headings.isEmpty else { return true }
         guard let document = PDFDocument(url: url), document.pageCount > 0 else { return false }
         // A page without text still counts, or every later heading would land a page early.
         let pageTexts = (0..<document.pageCount).map { document.page(at: $0)?.string ?? "" }
-        let pages = pageIndexes(for: headings, pageTexts: pageTexts)
+        let pages = pageIndexes(for: headings, pageTexts: pageTexts, contentsAfter: contentsAfter)
         guard let root = outlineRoot(for: headings, pages: pages, document: document) else { return false }
         document.outlineRoot = root
         // PDFKit writes a file it only read back as it was, without the outline
@@ -51,12 +51,18 @@ enum PDFOutlineWriter {
     /// page can steal the match, but page granularity keeps the harm to one
     /// bookmark landing one page early. nil for titles found nowhere at or
     /// after the previous heading.
-    static func pageIndexes(for headings: [TOCItem], pageTexts: [String]) -> [Int?] {
+    ///
+    /// `contentsAfter` has an entry for each [TOC] list, in document order: how
+    /// many headings stand before it. Its text is no place of a heading.
+    static func pageIndexes(for headings: [TOCItem], pageTexts: [String], contentsAfter: [Int] = []) -> [Int?] {
         // Normalize each page once, not once per heading.
         let pages = pageTexts.map { normalized($0) as NSString }
+        let titles = headings.map { normalized($0.title) }
         var cursor = (page: 0, offset: 0)
-        return headings.map { heading in
-            let title = normalized(heading.title)
+        return titles.enumerated().map { number, title in
+            for before in contentsAfter where before == number {
+                cursor = endOfContents(listing: titles, in: pages, after: cursor) ?? cursor
+            }
             guard !title.isEmpty else { return nil }
             for index in cursor.page..<pages.count {
                 let page = pages[index]
@@ -78,6 +84,42 @@ enum PDFOutlineWriter {
             }
             return nil
         }
+    }
+
+    /// The place after the next list of all titles with only its numbers in between,
+    /// so a sentence that names the sections is not taken for it. Searched in
+    /// one text, because the list can run over pages.
+    private static func endOfContents(
+        listing titles: [String], in pages: [NSString], after cursor: (page: Int, offset: Int)
+    ) -> (page: Int, offset: Int)? {
+        let titles = titles.filter { !$0.isEmpty }
+        guard let first = titles.first, !pages.isEmpty else { return nil }
+        let text = pages.map { $0 as String }.joined() as NSString
+        let starts = pages.reduce(into: [0]) { $0.append($0.last! + $1.length) }
+        func find(_ title: String, from start: Int, within length: Int) -> NSRange? {
+            let start = min(start, text.length)
+            let hit = text.range(of: title, options: .caseInsensitive,
+                                 range: NSRange(location: start, length: min(length, text.length - start)))
+            return hit.location == NSNotFound ? nil : hit
+        }
+        var start = starts[cursor.page] + cursor.offset
+        while let hit = find(first, from: start, within: text.length) {
+            var end = NSMaxRange(hit)
+            let isList = titles.dropFirst().allSatisfy { title in
+                // The page can have a title in decomposed letters, which are longer.
+                guard let next = find(title, from: end, within: 3 * title.utf16.count + 16) else { return false }
+                let number = text.substring(with: NSRange(location: end, length: next.location - end))
+                end = NSMaxRange(next)
+                return number.allSatisfy { $0 == "." || $0.isNumber }
+            }
+            if isList {
+                end = min(end, text.length)
+                let page = starts.dropLast().lastIndex { $0 <= end } ?? 0
+                return (page, end - starts[page])
+            }
+            start = hit.location + 1
+        }
+        return nil
     }
 
     /// Builds the outline tree, nesting by heading level (a level never has

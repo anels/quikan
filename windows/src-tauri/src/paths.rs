@@ -117,6 +117,24 @@ pub(crate) fn canonical_inside(base: &Path, path: &Path) -> Option<PathBuf> {
         .then(|| dunce::simplified(&resolved).to_path_buf())
 }
 
+/// Whether `raw` names a place inside `base` where nothing is. False too when a link
+/// on the way leads out, so that the answer tells nothing about what is outside.
+fn is_missing_in_base(base: &Path, raw: &str) -> bool {
+    let (Ok(base), Some(parts)) = (dunce::canonicalize(base), safe_components(raw)) else {
+        return false;
+    };
+    let mut path = base.clone();
+    for part in parts {
+        path.push(part);
+        if canonical_inside(&base, &path).is_none() {
+            // Not followed: a link to a missing file is there, and may lead out.
+            return std::fs::symlink_metadata(&path)
+                .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound);
+        }
+    }
+    false
+}
+
 /// What a link opens as a document, and what Save As offers.
 pub const MARKDOWN: [&str; 2] = ["md", "markdown"];
 
@@ -162,6 +180,8 @@ pub enum LinkAction {
     },
     Open(PathBuf),
     Reveal(PathBuf),
+    /// A note that is not there, in the folder where one may be opened.
+    Missing,
     Ignore,
 }
 
@@ -205,10 +225,15 @@ pub fn link_action(base: Option<&Path>, href: &str) -> LinkAction {
         return LinkAction::Ignore;
     };
     // A literal "%20" in a file name keeps working: try the decoded form first.
-    let Some(path) =
-        resolve_in_base(base, &decode(target)).or_else(|| resolve_in_base(base, target))
+    let decoded = decode(target);
+    let Some(path) = resolve_in_base(base, &decoded).or_else(|| resolve_in_base(base, target))
     else {
-        return LinkAction::Ignore;
+        let is_note = has_extension(Path::new(&decoded), &MARKDOWN);
+        return if is_note && is_missing_in_base(base, &decoded) {
+            LinkAction::Missing
+        } else {
+            LinkAction::Ignore
+        };
     };
     if path.is_dir() {
         LinkAction::Ignore
@@ -446,6 +471,73 @@ pub(crate) mod tests {
             assert_eq!(link_action(base, href), LinkAction::Ignore, "{href:?}");
         }
         assert_eq!(link_action(None, "a.md"), LinkAction::Ignore);
+    }
+
+    #[test]
+    fn a_link_to_a_missing_note_in_the_folder_is_told_apart() {
+        let (_root, docs) = fixture();
+        let base = Some(docs.as_path());
+        for href in [
+            "Camera.md",
+            "Camera.md#lens",
+            "img/none.MARKDOWN",
+            "new/deep/none.md",
+            "img/../none.md",
+            "b%20d.md",
+        ] {
+            assert_eq!(link_action(base, href), LinkAction::Missing, "{href:?}");
+        }
+        for href in [
+            "../none.md",
+            "../docs-evil/none.md",
+            "new/../../none.md",
+            "%2E%2E/none.md",
+            "%5C%5Cattacker%5Cshare%5Cnone.md",
+            r"\\attacker\share\none.md",
+            "/none.md",
+            "file:///none.md",
+            "a.md:none.md",
+            "nul.md",
+            "none.bat",
+            "none",
+            "#none.md",
+            "",
+        ] {
+            assert_eq!(link_action(base, href), LinkAction::Ignore, "{href:?}");
+        }
+        assert_eq!(link_action(None, "none.md"), LinkAction::Ignore);
+        assert!(matches!(
+            link_action(base, "a.md"),
+            LinkAction::Document { .. }
+        ));
+    }
+
+    /// Otherwise a page could ask which files there are outside its folder.
+    #[test]
+    fn a_link_that_leaves_the_folder_does_not_say_what_is_missing_there() {
+        #[cfg(unix)]
+        use std::os::unix::fs::symlink;
+        #[cfg(windows)]
+        use std::os::windows::fs::symlink_file as symlink;
+        #[cfg(unix)]
+        let junction = |link: &Path, target: &Path| symlink(target, link).unwrap();
+        let (root, docs) = fixture();
+        junction(&docs.join("out"), &root.path().join("docs-evil"));
+        junction(&docs.join("pics"), &docs.join("img"));
+        // On Windows this needs Developer Mode or an elevated shell.
+        symlink(root.path().join("secret.md"), docs.join("there.md")).unwrap();
+        symlink(root.path().join("none.md"), docs.join("gone.md")).unwrap();
+        let base = Some(docs.as_path());
+        for href in [
+            "out/s.md",
+            "out/none.md",
+            "out/new/none.md",
+            "there.md",
+            "gone.md",
+        ] {
+            assert_eq!(link_action(base, href), LinkAction::Ignore, "{href:?}");
+        }
+        assert_eq!(link_action(base, "pics/none.md"), LinkAction::Missing);
     }
 
     /// The open list exists twice (macOS is in Swift). This reads both sources,

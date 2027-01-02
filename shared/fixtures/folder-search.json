@@ -16,6 +16,8 @@
     { "name": "a later place on the line matches", "text": "foo foo bar", "query": "foo bar", "lines": [1] },
     { "name": "matches do not overlap", "text": "a\na\na", "query": "a a", "lines": [1] },
     { "name": "one hit for each line, any case", "text": "Foo Bar foo bar\nFOO BAR", "query": "foo bar", "lines": [1, 2] },
-    { "name": "regex characters are literal", "text": "axb\na.b", "query": "a.b", "lines": [2] }
+    { "name": "regex characters are literal", "text": "axb\na.b", "query": "a.b", "lines": [2] },
+    { "name": "ss does not match ß", "text": "Straße\nnass\nNASS", "query": "ss", "lines": [2, 3] },
+    { "name": "fi does not match the ligature", "text": "\ufb01n\nfin", "query": "fi", "lines": [2] }
   ]
 }

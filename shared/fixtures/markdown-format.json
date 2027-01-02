@@ -547,6 +547,162 @@
     1,
     7
    ]
+  },
+  {
+   "name": "a second press around one bold span removes the outer pair",
+   "marker": "**",
+   "text": "**see **b** now**",
+   "from": 2,
+   "to": 15,
+   "expected": "see **b** now",
+   "selection": [
+    0,
+    13
+   ]
+  },
+  {
+   "name": "one bold span at the end of the selection",
+   "marker": "**",
+   "text": "**see **b****",
+   "from": 2,
+   "to": 11,
+   "expected": "see **b**",
+   "selection": [
+    0,
+    9
+   ]
+  },
+  {
+   "name": "one bold span at the start of the selection",
+   "marker": "**",
+   "text": "****b** x**",
+   "from": 2,
+   "to": 9,
+   "expected": "**b** x",
+   "selection": [
+    0,
+    7
+   ]
+  },
+  {
+   "name": "one italic span at the end of the selection",
+   "marker": "*",
+   "text": "*a *b**",
+   "from": 1,
+   "to": 6,
+   "expected": "a *b*",
+   "selection": [
+    0,
+    5
+   ]
+  },
+  {
+   "name": "two whole spans inside the selection",
+   "marker": "*",
+   "text": "1 *x *a* and *b* y* 2",
+   "from": 3,
+   "to": 18,
+   "expected": "1 x *a* and *b* y 2",
+   "selection": [
+    2,
+    17
+   ]
+  },
+  {
+   "name": "bold around an italic span that holds bold",
+   "marker": "**",
+   "text": "**a *b **c** d* e**",
+   "from": 2,
+   "to": 17,
+   "expected": "a *b **c** d* e",
+   "selection": [
+    0,
+    15
+   ]
+  },
+  {
+   "name": "bold around a bold italic span",
+   "marker": "**",
+   "text": "**a ***b*** c**",
+   "from": 2,
+   "to": 13,
+   "expected": "a ***b*** c",
+   "selection": [
+    0,
+    11
+   ]
+  },
+  {
+   "name": "italic around a bold italic span at the start",
+   "marker": "*",
+   "text": "****b*** c*",
+   "from": 1,
+   "to": 10,
+   "expected": "***b*** c",
+   "selection": [
+    0,
+    9
+   ]
+  },
+  {
+   "name": "a span between letters",
+   "marker": "**",
+   "text": "**\u4e2d**\u7c97**\u6587**",
+   "from": 2,
+   "to": 9,
+   "expected": "\u4e2d**\u7c97**\u6587",
+   "selection": [
+    0,
+    7
+   ]
+  },
+  {
+   "name": "lone stars are no markers of a span",
+   "marker": "*",
+   "text": "*2 * 3 * 4*",
+   "from": 1,
+   "to": 10,
+   "expected": "2 * 3 * 4",
+   "selection": [
+    0,
+    9
+   ]
+  },
+  {
+   "name": "a selected bold phrase with a bold span in it loses the outer pair",
+   "marker": "**",
+   "text": "**a **b** c**",
+   "from": 0,
+   "to": 13,
+   "expected": "a **b** c",
+   "selection": [
+    0,
+    9
+   ]
+  },
+  {
+   "name": "two selected spans between letters are not one pair",
+   "marker": "**",
+   "text": "**\u7c97**\u548c**\u4f53**",
+   "from": 0,
+   "to": 11,
+   "expected": "__**\u7c97**\u548c**\u4f53**__",
+   "selection": [
+    2,
+    13
+   ]
+  },
+  {
+   "name": "crossing two spans with punctuation between them preserves both",
+   "marker": "*",
+   "text": "*a*, *b*",
+   "from": 1,
+   "to": 7,
+   "expected": "_*a*, *b*_",
+   "selection": [
+    1,
+    9
+   ]
   }
  ],
  "insertLink": [

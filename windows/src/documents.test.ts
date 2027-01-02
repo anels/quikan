@@ -1028,6 +1028,65 @@ describe('a change on disk', () => {
     await settle();
   });
 
+  it('on its own does not follow a link to another file, and F5 then does', async () => {
+    const { t } = await import('./i18n');
+    const original = await start('version one');
+    // As `commit_read` in session.rs answers.
+    backend.answers.reload = ({ fresh }) => (fresh ? doc('a.md', 'version two', original.id) : Promise.reject('conflict'));
+    for (let times = 0; times < 2; times++) {
+      backend.events['document-changed']();
+      await until(() => !$('banner').hidden);
+      expect($('banner').textContent).toContain(t('conflict'));
+      expect(shown()).toBe('version one');
+      $('banner').hidden = true;
+    }
+    key('F5');
+    await until(() => shown() === 'version two');
+    expect($('banner').hidden).toBe(true);
+    expect($('title').textContent).toBe('a.md');
+  });
+
+  it('asks about unsaved text before F5 follows a link to another file', async () => {
+    const original = await start('version one');
+    backend.answers.reload = ({ fresh }) => (fresh ? doc('a.md', 'version two', original.id) : Promise.reject('conflict'));
+    edit();
+    press('Enter');
+    const draft = shown();
+    key('F5');
+    answerConfirm('cancel');
+    await settle();
+    expect(asked()).not.toContain('reload');
+    expect(shown()).toBe(draft);
+    key('F5');
+    answerConfirm('discard');
+    await until(() => shown() === 'version two');
+    press('z', { ctrlKey: true });
+    expect(shown(), 'the text given up can be taken back').toContain('\n');
+  });
+
+  it('asked for but given up for what was typed meanwhile does not make the next one follow a link', async () => {
+    const original = await start('x');
+    const read = held<unknown>();
+    backend.answers.reload = async () => { await read.promise; return doc('a.md', 'x', original.id); };
+    const reloads = () => backend.calls.filter(({ command }) => command === 'reload').map(({ args }) => args.fresh);
+    backend.events['document-changed']();
+    await until(() => reloads().length === 1);
+    edit();
+    press('Enter');
+    key('F5');
+    answerConfirm('discard');
+    await settle();
+    read.resolve(null);
+    await until(() => asked().includes('keep_mine'));
+    await settle();
+    expect(reloads()).toEqual([false]);
+    press('z', { ctrlKey: true });
+    await until(() => $('title').textContent === 'a.md');
+    backend.events['document-changed']();
+    await until(() => reloads().length === 2);
+    expect(reloads()).toEqual([false, false]);
+  });
+
   it('read after another document was opened is dropped', async () => {
     const read = held<unknown>();
     backend.answers.reload = () => read.promise;
@@ -1086,6 +1145,23 @@ describe('a link to the open document', () => {
     expect(sent).toContainEqual({ call: 'scrollToAnchor', args: ['sec', true] });
     expect(($('confirm') as HTMLDialogElement).open).toBe(false);
     expect(asked()).not.toContain('open_pending');
+  });
+
+  it('says so when the note it names is missing', async () => {
+    const { t } = await import('./i18n');
+    await start('# A');
+    $('banner').hidden = true;
+    backend.answers.follow_link = () => ({ kind: 'elsewhere' });
+    fromPreview('linkClicked', '../secret.md');
+    await settle();
+    expect($('banner').hidden).toBe(true);
+    backend.answers.follow_link = () => ({ kind: 'missing' });
+    fromPreview('linkClicked', 'Camera.md');
+    await settle();
+    expect($('banner').hidden).toBe(false);
+    expect($('banner').textContent).toContain(t('target_missing'));
+    expect(asked()).not.toContain('open_pending');
+    $('banner').hidden = true;
   });
 
   it('opens another document as before', async () => {

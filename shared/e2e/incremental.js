@@ -1,5 +1,5 @@
 const {
-  assert, settle, waitFor, SHIKI_LOAD, quietPeriod, freshPage, render, test, fakeLayout,
+  assert, settle, waitFor, SHIKI_LOAD, quietPeriod, freshPage, render, test, fakeLayout, paragraphs, fence,
 } = require('./harness');
 
 const codeBlocks = n => Array.from({ length: n }, (_, i) => `\`\`\`js\nlet v${i} = ${i};\n\`\`\`\n`).join('\n');
@@ -281,6 +281,60 @@ module.exports = async function () {
       await w.eval('Quikan.whenDrawn()');
       assert.ok(w.document.querySelector('.mermaid svg'), `not drawn yet (second render ${stage})`);
     }
+  });
+
+  await test('a diagram that never finishes stops no other, on its page or the next', async () => {
+    const { w } = await freshPage({ fakeMermaid: true });
+    fakeLayout(w);
+    w.eval('const later = window.setTimeout.bind(window); window.setTimeout = (f, ms) => later(f, ms / 100);');
+    const drawn = () => [...w.document.querySelectorAll('.mermaid')].map(el => el.querySelector('svg') !== null);
+    const content = w.document.getElementById('content');
+    const released = () => content.style.minHeight === '' && content.style.overflowAnchor === '';
+    await render(w, '# One\n\n' + fence('HANGS') + '\n' + paragraphs(40) + '\n\n' + fence('A'));
+    await waitFor(() => w.__pictureCame, 'the first diagram to wait for its picture');
+    await waitFor(() => String(drawn()) === 'false,true' && released(), 'the other diagram of the page');
+    // The picture comes after all: only its own diagram is touched.
+    const other = w.document.querySelectorAll('.mermaid')[1].firstChild;
+    w.__pictureCame();
+    await waitFor(() => String(drawn()) === 'true,true', 'the late diagram');
+    await quietPeriod(50);
+    assert.strictEqual(w.document.querySelectorAll('.mermaid')[1].firstChild, other, 'the other one was drawn again');
+    assert.strictEqual(w.document.querySelector('.mermaid-error, .quikan-measured'), null);
+
+    w.__pictureCame = null;
+    w.Quikan.newDocument();
+    await render(w, fence('HANGS') + '\n' + fence('B') + '\n' + paragraphs(40));
+    await waitFor(() => w.__pictureCame, 'the second document to wait');
+    const before = w.__pictureCame;
+    w.Quikan.newDocument();
+    await render(w, 'Three\n\n' + fence('C'));
+    await waitFor(() => String(drawn()) === 'true' && released(), 'the diagram of the next document');
+    const svg = w.document.querySelector('.mermaid').firstChild;
+    before();
+    await quietPeriod(50);
+    assert.strictEqual(w.document.querySelector('.mermaid').firstChild, svg);
+    assert.strictEqual(w.document.querySelector('.mermaid-error'), null);
+
+    // Quickly through a document without diagrams to one that has them.
+    w.__pictureCame = null;
+    w.Quikan.newDocument();
+    await render(w, fence('HANGS'));
+    await waitFor(() => w.__pictureCame, 'the fourth document to wait');
+    w.Quikan.newDocument();
+    await render(w, 'Plain\n');
+    w.Quikan.newDocument();
+    await render(w, 'Six\n\n' + fence('D'));
+    await waitFor(() => String(drawn()) === 'true' && released(), 'the diagram after a plain document');
+  });
+
+  await test('several diagrams that never finish do not each take the full wait of an export', async () => {
+    const { w } = await freshPage({ fakeMermaid: true });
+    w.eval(`const later = window.setTimeout.bind(window); window.__seconds = 0;
+      window.setTimeout = (f, ms) => { if (ms === 1000) { window.__seconds += 1; } return later(f, ms / 100); };`);
+    await render(w, [1, 2, 3, 4].map(n => fence('HANGS ' + n)).join('\n'));
+    await w.eval('Quikan.whenDrawn()');
+    // The Windows export gives up after 30.
+    assert.ok(w.__seconds < 25, w.__seconds + ' seconds');
   });
 
   await test('another document that draws nothing does not leave the previous one on screen', async () => {

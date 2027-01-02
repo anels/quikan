@@ -750,6 +750,24 @@ final class PDFOutlineMappingTests: XCTestCase {
         XCTAssertEqual(PDFOutlineWriter.pageIndexes(for: headings, pageTexts: ["Real"]), [nil, 0])
     }
 
+    /// The list can start on one page and end on the next, with or without its numbers.
+    func test_pageIndexes_skipTheTableOfContents() {
+        let headings = ["Guide", "Setup", "2. Usage", "Setup"].map { makeOutlineHeading(1, $0) }
+        let pages = ["Guide\nIt covers setup and 2. usage, then setup.\n1. Guide\n1. Setup", "2. 2. Usage\n3. Setup\nSetup", "2. Usage", "Setup"]
+        XCTAssertEqual(PDFOutlineWriter.pageIndexes(for: headings, pageTexts: pages, contentsAfter: [1]), [0, 1, 2, 3])
+        XCTAssertEqual(
+            PDFOutlineWriter.pageIndexes(
+                for: headings, pageTexts: ["Guide Setup 2. Usage Setup", "Guide", "Setup", "2. Usage", "Setup"], contentsAfter: [0]),
+            [1, 2, 3, 4])
+        // Two lists, and one at the end.
+        XCTAssertEqual(
+            PDFOutlineWriter.pageIndexes(
+                for: [makeOutlineHeading(1, "A"), makeOutlineHeading(1, "B")],
+                pageTexts: ["1.A\n2.B\n1.A\n2.B", "A", "B", "A B"], contentsAfter: [0, 0, 2]), [1, 2])
+        // A list that is not in the text leaves the search where it was.
+        XCTAssertEqual(PDFOutlineWriter.pageIndexes(for: headings, pageTexts: ["Guide", "Setup"], contentsAfter: [1]), [0, 1, nil, nil])
+    }
+
     func test_writeOutline_keepsOnlyHeadingsFoundInThePDF() throws {
         let url = try makePDF(pages: ["One", "Two", "Three"])
         let data = try Data(contentsOf: url)

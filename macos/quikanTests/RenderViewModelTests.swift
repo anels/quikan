@@ -655,6 +655,24 @@ final class RenderViewModelTests: XCTestCase {
         XCTAssertNil(history.didRender(revision: ReadingPosition.revision(of: "same")))
     }
 
+    /// The page sends a digest of the block. Anything else could be the text itself.
+    func testReadingPositionKeepsOnlyADigestAsTheSignature() throws {
+        func stored(_ signature: Any?) throws -> Any? {
+            var anchor: [String: Any] = ["at": 2, "nth": 0, "ratio": 0.5]
+            anchor["signature"] = signature
+            let position = try XCTUnwrap(ReadingPosition(["ratio": 0.4, "anchors": [anchor]]))
+            XCTAssertEqual(position.anchors.count, 1)
+            let payload = try XCTUnwrap(position.payload["anchors"] as? [[String: Any]])
+            return payload[0]["signature"]
+        }
+        XCTAssertEqual(try stored("1z141z3.0.12345") as? String, "1z141z3.0.12345")
+        XCTAssertNil(try stored(nil))
+        for bad: Any in ["A paragraph of text.", "1z141z3.0.12345\n", "a.b.c", "a.b.1.2", "", 7,
+                         "a.b." + String(repeating: "1", count: 500)] {
+            XCTAssertNil(try stored(bad), "\(bad)")
+        }
+    }
+
     private func makeRecordingSUT() -> (RenderViewModel, RecordingRendererBridge) {
         let viewModel = RenderViewModel(
             settings: defaults, systemIsDark: false,

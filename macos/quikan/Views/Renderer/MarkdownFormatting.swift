@@ -110,7 +110,8 @@ enum MarkdownFormat {
             let content = inside ? NSRange(location: loc + m, length: selLen - 2 * m) : selected
             // Alternate delimiters preserve two existing spans instead of joining their markers.
             if marker == "*" || marker == "**",
-               inside || outside, markerRuns(in: content).filter(holds).count >= 2 {
+               inside || outside,
+               joinsTwoSpans(ns.substring(with: content), marker.unicodeScalars.first!, holds, markersAreSelected: inside) {
                 let span = inside ? selected : NSRange(location: loc - m, length: selLen + 2 * m)
                 let replacement = alternate + ns.substring(with: span) + alternate
                 return Edit(text: ns.replacingCharacters(in: span, with: replacement), replacedRange: span,
@@ -161,6 +162,35 @@ enum MarkdownFormat {
             replacement: marker + marker,
             selectedRange: NSRange(location: loc + m, length: 0)
         )
+    }
+
+    /// Whether the markers at both ends of `content` belong to two spans, one
+    /// that ends in it and one that begins in it.
+    private static func joinsTwoSpans(
+        _ content: String, _ mark: Unicode.Scalar, _ holds: (Int) -> Bool, markersAreSelected: Bool
+    ) -> Bool {
+        let scalars = Array(content.unicodeScalars)
+        func isSpace(_ scalar: Unicode.Scalar?) -> Bool { scalar?.properties.isWhitespace ?? true }
+        func isMark(_ scalar: Unicode.Scalar?) -> Bool {
+            scalar.map { CharacterSet.punctuationCharacters.contains($0) || CharacterSet.symbols.contains($0) } ?? false
+        }
+        // CommonMark's flanking rule: which side of a run its text is on.
+        func faces(_ near: Unicode.Scalar?, _ far: Unicode.Scalar?) -> Bool {
+            !isSpace(near) && (!isMark(near) || isSpace(far) || isMark(far))
+        }
+        var runs: [(opens: Bool, closes: Bool)] = []
+        var at = 0
+        while let start = scalars[at...].firstIndex(of: mark) {
+            at = scalars[start...].firstIndex { $0 != mark } ?? scalars.count
+            guard holds(at - start) else { continue }
+            let before = start > 0 ? scalars[start - 1] : nil
+            let after = at < scalars.count ? scalars[at] : nil
+            runs.append((faces(after, before), faces(before, after)))
+        }
+        guard runs.count >= 2, let first = runs.first, let last = runs.last, first.closes, last.opens else { return false }
+        // A run between two letters can be either. Around a selection the
+        // markers are more likely those of the last press.
+        return markersAreSelected || (!first.opens && !last.closes)
     }
 
     /// Wraps the selection in a link, or inserts an empty one. The caret (or
@@ -345,7 +375,7 @@ final class MarkdownTextView: NSTextView {
               event.modifierFlags.contains(.command),
               !event.modifierFlags.contains(.control),
               !event.modifierFlags.contains(.option),
-              let key = event.charactersIgnoringModifiers?.lowercased(), !key.isEmpty
+              let key = Self.key(of: event), !key.isEmpty
         else { return super.performKeyEquivalent(with: event) }
 
         let hasShift = event.modifierFlags.contains(.shift)
@@ -360,6 +390,19 @@ final class MarkdownTextView: NSTextView {
         default:
             return super.performKeyEquivalent(with: event)
         }
+    }
+
+    /// The character a shortcut is matched with. Another layout's own letter
+    /// becomes the Latin one that Command types there, as in the menus.
+    private static func key(of event: NSEvent) -> String? {
+        let typed = event.characters?.lowercased() ?? ""
+        let key = !typed.isEmpty && typed.allSatisfy(\.isASCII) ? typed : event.charactersIgnoringModifiers?.lowercased()
+        // A French layout types "&" with the key of 1, and "-", which is Decrease Font Size, can be on that of 6.
+        guard let digit = [18: "1", 19: "2", 20: "3", 21: "4", 23: "5", 22: "6"][event.keyCode], let key,
+              !key.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }),
+              !AppCommands.all.contains(where: { $0.shortcut.map { $0.modifiers == .command && String($0.key.character) == key } ?? false })
+        else { return key }
+        return digit
     }
 
     private func apply(_ edit: (NSTextView) -> MarkdownFormat.Edit?) -> Bool {

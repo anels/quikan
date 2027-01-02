@@ -259,6 +259,13 @@ pub(crate) fn write_target(path: &Path) -> PathBuf {
     })
 }
 
+/// Whether `target` is still the file that was resolved to `known`. A rename that changes
+/// only the case, of the file or of a folder above it, gives the same file a new spelling.
+pub(crate) fn same_target(known: &Path, target: &Path) -> bool {
+    // A link that has taken its place leads to a file nobody has seen.
+    known == target || (!paths::reaches(known, &|_| true) && write_target(known) == target)
+}
+
 /// Keeps two quikan processes from saving over the same version. The lock is in
 /// the temp folder, so nothing is left beside the document. Never remove the
 /// lock file: another process may be waiting for it.

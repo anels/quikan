@@ -317,6 +317,58 @@ final class MarkdownEditorViewTests: XCTestCase {
         XCTAssertFalse(textView.isAutomaticDashSubstitutionEnabled)
     }
 
+    /// What the system settings replace, correct or tidy up is not what was typed.
+    @MainActor
+    func test_sourceText_staysAsTypedAndDeleted() {
+        let (_, textView) = MarkdownEditorView.makeTextView()
+        XCTAssertFalse(textView.isAutomaticTextReplacementEnabled)
+        XCTAssertFalse(textView.isAutomaticSpellingCorrectionEnabled)
+        XCTAssertFalse(textView.smartInsertDeleteEnabled)
+        // A word chosen with a double click: only the word goes.
+        textView.string = "a b  c d"
+        textView.setSelectedRange(NSRange(location: 2, length: 1))
+        textView.selectionGranularity = .selectByWord
+        textView.delete(nil)
+        XCTAssertEqual(textView.string, "a   c d")
+    }
+
+    /// Key codes and characters as in Apple's layouts: with Command, and without any modifier.
+    @MainActor
+    func test_formattingKeys_onOtherLayouts() throws {
+        let (scrollView, textView) = MarkdownEditorView.makeTextView()
+        let window = window(with: scrollView)
+        window.makeFirstResponder(textView)
+        func press(_ code: UInt16, _ characters: String, _ plain: String, shift: Bool = false) throws -> String {
+            textView.string = "word"
+            textView.setSelectedRange(NSRange(location: 0, length: 4))
+            let event = try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: shift ? [.command, .shift] : .command, timestamp: 0,
+                windowNumber: window.windowNumber, context: nil,
+                characters: characters, charactersIgnoringModifiers: plain, isARepeat: false, keyCode: code))
+            _ = window.performKeyEquivalent(with: event)
+            return textView.string
+        }
+        for (layout, bold, italic) in [("US", "b", "i"), ("Russian", "и", "ш"), ("Greek", "β", "ι"), ("Hebrew", "נ", "ן")] {
+            XCTAssertEqual(try press(11, "b", bold), "**word**", layout)
+            XCTAssertEqual(try press(34, "i", italic), "*word*", layout)
+        }
+        for (level, (code, french)) in zip(1..., [(18, "&"), (19, "é"), (20, "\""), (21, "'"), (23, "("), (22, "§")] as [(UInt16, String)]) {
+            let heading = String(repeating: "#", count: level) + " word"
+            XCTAssertEqual(try press(code, french, french), heading, "French")
+            XCTAssertEqual(try press(code, "\(level)", "\(level)"), heading, "US")
+        }
+        XCTAssertEqual(try press(45, "b", "b"), "**word**", "Dvorak")
+        XCTAssertEqual(try press(83, "1", "1"), "# word", "the keypad")
+
+        XCTAssertEqual(try press(45, "n", "b"), "word", "New, on Dvorak with QWERTY shortcuts")
+        XCTAssertEqual(try press(22, "-", "-"), "word", "Decrease Font Size, on a French layout with - on the key of 6")
+        XCTAssertEqual(try press(18, "+", "+"), "word", "Increase Font Size, on the Czech layout")
+        XCTAssertEqual(try press(25, "ç", "ç"), "word", "the key of 9")
+        XCTAssertEqual(try press(18, "1", "1", shift: true), "word", "Shift on the French layout")
+        XCTAssertEqual(try press(18, "!", "!", shift: true), "word")
+        XCTAssertEqual(try press(11, "b", "B", shift: true), "word")
+    }
+
     /// A window offers a key equivalent to every view, whoever has the focus.
     @MainActor
     func test_formattingKeys_onlyWorkWhileTheEditorHasTheFocus() async throws {
@@ -370,6 +422,61 @@ final class MarkdownEditorViewTests: XCTestCase {
         XCTAssertEqual(textView.undoManager?.canUndo, false)
     }
 
+    /// The caret and the selection stay with their text when the file changes around them.
+    @MainActor
+    func test_outsideChange_keepsTheSelectionInItsText() async throws {
+        let vm = try makeDocument()
+        vm.newDocument()
+        vm.text = "start"
+        let (_, textView) = try await mountedEditor(vm)
+        // "[" and "]" mark the selection; "|" is a caret.
+        func parse(_ marked: String) -> (String, NSRange) {
+            let parts = marked.components(separatedBy: CharacterSet(charactersIn: "[]|"))
+            let lengths = parts.map { ($0 as NSString).length }
+            return (parts.joined(), NSRange(location: lengths[0], length: parts.count == 3 ? lengths[1] : 0))
+        }
+        for (name, before, after) in [
+            ("lines added above", "one\n\ntwo\n\n|three", "new\nlines\none\n\ntwo\n\n|three"),
+            ("lines removed above", "one\n\ntwo\n\n|three", "two\n\n|three"),
+            ("a change below", "one |two\nthree", "one |two\nfour\nfive"),
+            ("a selection below the change", "one\n[two] three", "one and more\n[two] three"),
+            ("a selection around the change", "a [b c d] e", "a [b x y z d] e"),
+            ("emoji added above", "one\n|two", "😀😀\none\n|two"),
+            ("the end of the text", "one|", "zero one|"),
+            ("the whole text", "[one]", "[two three]"),
+            ("the same text", "one |two", "one |two"),
+            ("a line added right above the caret's", "- one\n|- two", "- one\n- new\n|- two"),
+            ("a line added right above the selected one", "- one\n[- two]\n", "- one\n- new\n[- two]\n"),
+            ("text added right after the selection", "[one]", "[one] more"),
+            ("lines added at the end, where the caret is", "one\n|", "one\n|two\n"),
+            ("lines added above the top", "|one", "|new\none"),
+            ("a change in the caret's line", "one two| three", "1 two| three"),
+        ] {
+            let (old, range) = parse(before)
+            let (new, expected) = parse(after)
+            vm.text = old
+            try await waitUntil { textView.string == old }
+            textView.setSelectedRange(range)
+            vm.text = new
+            try await waitUntil { textView.string == new }
+            XCTAssertEqual(textView.selectedRange(), expected, name)
+        }
+        // Emoji that share half a surrogate pair, and a letter that gets an accent.
+        for (old, caret, new) in [("a😀b", 3, "a😁b"), ("a😀b", 1, "a😁b"), ("ae b", 2, "ae\u{301} b"), ("ab", 1, "a\u{301}b"), ("x😀", 1, "😁")] {
+            vm.text = old
+            try await waitUntil { textView.string == old }
+            textView.setSelectedRange(NSRange(location: caret, length: 0))
+            vm.text = new
+            try await waitUntil { Array(textView.string.utf16) == Array(new.utf16) }
+            let text = new as NSString
+            let found = textView.selectedRange()
+            XCTAssertEqual(found.length, 0)
+            XCTAssertTrue(found.location == text.length
+                || text.rangeOfComposedCharacterSequence(at: found.location).location == found.location,
+                "\(old) → \(new): \(found)")
+        }
+    }
+
     @MainActor
     private func mountedCoordinator(_ text: String) throws -> (MarkdownEditorView.Coordinator, RenderViewModel, RecordingRendererBridge, NSScrollView) {
         let (scrollView, textView) = MarkdownEditorView.makeTextView()
@@ -415,6 +522,73 @@ final class MarkdownEditorViewTests: XCTestCase {
         scrollView.contentView.scroll(to: .zero)
         scrollView.reflectScrolledClipView(scrollView.contentView)
         try await waitUntil { syncedLines() == [0] }
+        withExtendedLifetime(coordinator) {}
+    }
+
+    /// AppKit rounds the position to whole pixels when it first draws the
+    /// editor, in a later pass than the scroll. That is no scroll of the writer.
+    @MainActor
+    func test_lateRoundingOfAPreviewScroll_isNotEchoedBack() async throws {
+        let (coordinator, renderVM, bridge, scrollView) = try mountedCoordinator(
+            (0..<200).map { "line \($0)" }.joined(separator: "\n"))
+        let clip = scrollView.contentView
+        let syncedLines = {
+            bridge.commands.compactMap { if case .syncFromEditor(let line, _) = $0 { line } else { nil } }
+        }
+        bridge.clear()
+        renderVM.handlePreviewScroll(line: 100.3)
+        let asked = clip.bounds.origin.y
+        await drain()
+        scrollView.window?.displayIfNeeded()
+        // Where the display has already done this, it changes nothing.
+        clip.setBoundsOrigin(NSPoint(x: 0, y: asked.rounded()))
+        let followed = clip.bounds.origin.y
+        await drain()
+        XCTAssertEqual(syncedLines(), [])
+        // The writer's scroll is reported, also one that ends where the preview had put the editor.
+        clip.scroll(to: NSPoint(x: 0, y: followed + 40))
+        try await waitUntil { syncedLines().count == 1 }
+        clip.scroll(to: NSPoint(x: 0, y: followed))
+        try await waitUntil { syncedLines().count == 2 }
+        XCTAssertEqual(syncedLines().last, 100)
+        withExtendedLifetime(coordinator) {}
+    }
+
+    /// The preview's end can be past the editor's. AppKit then moves the editor back when its size changes.
+    @MainActor
+    func test_resizeAfterFollowingThePreviewToTheEnd_isNotEchoedBack() async throws {
+        let (coordinator, renderVM, bridge, scrollView) = try mountedCoordinator(
+            (0..<200).map { "line \($0)" }.joined(separator: "\n"))
+        let window = try XCTUnwrap(scrollView.window)
+        renderVM.handlePreviewScroll(line: 199)
+        await drain()
+        bridge.clear()
+        let followed = scrollView.contentView.bounds.minY
+        for change: CGFloat in [1, 80, -40] {
+            var size = window.frame.size
+            size.height += change
+            window.setContentSize(size)
+            window.displayIfNeeded()
+            await drain()
+        }
+        XCTAssertNotEqual(scrollView.contentView.bounds.minY, followed, accuracy: 1, "the resize moved nothing")
+        XCTAssertEqual(bridge.commands.filter { if case .syncFromEditor = $0 { true } else { false } }.count, 0)
+        withExtendedLifetime(coordinator) {}
+    }
+
+    /// A preview that was loaded again has lost its place, also when the editor had followed it there.
+    @MainActor
+    func test_reloadedPreview_getsThePlaceItHadSent() async throws {
+        let (coordinator, renderVM, bridge, scrollView) = try mountedCoordinator(
+            (0..<200).map { "line \($0)" }.joined(separator: "\n"))
+        renderVM.handlePreviewScroll(line: 100.5)
+        try await waitUntil { scrollView.contentView.bounds.origin.y > 0 }
+        await drain()
+        bridge.clear()
+        renderVM.onPreviewReloaded?()
+        try await waitUntil {
+            bridge.commands.contains { if case .syncFromEditor(100, _) = $0 { true } else { false } }
+        }
         withExtendedLifetime(coordinator) {}
     }
 
