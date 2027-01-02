@@ -5,6 +5,9 @@ import SwiftUI
 /// and replace. Input settings match TextEditor's.
 struct MarkdownEditorView: NSViewRepresentable {
     @ObservedObject var documentVM: DocumentViewModel
+    @AppStorage("editorFont") private var family = ""
+    @AppStorage("editorFontSize") private var size = 0
+    @AppStorage("editorWordWrap") private var wordWrap = true
     let previewFontSize: Double
     let editorSearch: EditorSearchController
     /// Wires up the editor/preview scroll sync.
@@ -17,7 +20,8 @@ struct MarkdownEditorView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let (scrollView, textView) = Self.makeTextView()
         textView.delegate = context.coordinator
-        context.coordinator.appliedFont = Self.font(forPreviewFontSize: previewFontSize)
+        Self.setWordWrap(wordWrap, in: scrollView)
+        context.coordinator.appliedFont = editorFont
         textView.font = context.coordinator.appliedFont
         textView.string = documentVM.text
         // Setting the text leaves the caret at its end.
@@ -85,10 +89,11 @@ struct MarkdownEditorView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? NSTextView else { return }
         context.coordinator.documentVM = documentVM
 
-        // Swap the size only. Rebuilding loses the cursor and scroll positions.
+        // Rebuilding loses the cursor, undo history and scroll positions.
+        Self.setWordWrap(wordWrap, in: scrollView)
         // The view's own font is that of the first character, which can be a
         // substitute (Chinese, emoji), so compare with what was set last.
-        let font = Self.font(forPreviewFontSize: previewFontSize)
+        let font = editorFont
         if context.coordinator.appliedFont != font {
             context.coordinator.appliedFont = font
             textView.font = font
@@ -158,8 +163,28 @@ struct MarkdownEditorView: NSViewRepresentable {
         coordinator.teardown()
     }
 
-    private static func font(forPreviewFontSize size: Double) -> NSFont {
-        .monospacedSystemFont(ofSize: editorFontSize(forPreviewFontSize: size), weight: .regular)
+    private var editorFont: NSFont {
+        let points = size == 0 ? Self.editorFontSize(forPreviewFontSize: previewFontSize) : CGFloat(min(32, max(10, size)))
+        if !family.isEmpty, let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: points) {
+            return font
+        }
+        return .monospacedSystemFont(ofSize: points, weight: .regular)
+    }
+
+    private static func setWordWrap(_ wrap: Bool, in scrollView: NSScrollView) {
+        guard let view = scrollView.documentView as? NSTextView, let container = view.textContainer,
+              container.widthTracksTextView != wrap else { return }
+        scrollView.hasHorizontalScroller = !wrap
+        view.isHorizontallyResizable = !wrap
+        view.autoresizingMask = wrap ? [.width] : []
+        container.widthTracksTextView = wrap
+        let width = scrollView.contentSize.width
+        container.containerSize = NSSize(width: wrap ? width : .greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        if wrap {
+            view.setFrameSize(NSSize(width: width, height: view.frame.height))
+        } else {
+            view.sizeToFit()
+        }
     }
 
     /// The editor's font size, matching the preview body's point size. The

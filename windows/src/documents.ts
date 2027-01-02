@@ -12,10 +12,11 @@ import { setEditing, showPreview } from './layout';
 import { clearHeadings } from './outline';
 import { editor, preview } from './panes';
 import { refreshRecentFiles } from './recentfiles';
-import { isTop, moveReadingPosition, readingPositionFor, usablePlace, type RestorablePosition } from './readingposition';
+import { isTop, moveReadingPosition, readingPositionFor, usablePlace, withReadingPositions, type RestorablePosition } from './readingposition';
 import {
   advanceRevision, displayName, documentRevision, editRevision, getDoc, isEditing, isHelp, markHelp, readingHash, setDoc,
 } from './session';
+import { settings } from './settings';
 import { wordCount } from './text';
 import {
   dropFile, isHere, placeIn, recordMove, recordOpen, recordSaveAs, step, upcoming, visitIds, type Direction, type Visit,
@@ -30,7 +31,7 @@ let closingWindow = false;
 let saveNotice: { id: number; dismiss: () => void } | null = null;
 let renderTimer = 0;
 let pendingAnchor: string | null = null;
-let pendingRestore: { place: RestorablePosition; hash: string } | null = null;
+let pendingRestore: { place: RestorablePosition; hash: string; generation?: string } | null = null;
 // A search result's line waits for the render it belongs to.
 let pendingLine: number | null = null;
 let loading = 0;
@@ -49,6 +50,8 @@ export const isDirty = () => dirty;
 
 function pendingReadingPlace(): RestorablePosition | null {
   if (!pendingRestore) return null;
+  const { generation } = pendingRestore;
+  if (generation !== undefined && (!settings.rememberReadingPosition || generation !== settings.readingGeneration)) return null;
   const { place, hash } = pendingRestore;
   if (!place.trusted || hash === readingHash(editor.text)) return place;
   // A newer layout can still recognize a block by content, but its old index may point elsewhere.
@@ -56,14 +59,20 @@ function pendingReadingPlace(): RestorablePosition | null {
   return anchors.length ? { ...place, anchors } : { ...place, trusted: false };
 }
 
+export function cancelReadingSave() {
+  if (pendingRestore?.generation !== undefined) pendingRestore = null;
+  preview.call('cancelReadingSave', settings.readingGeneration);
+}
+
 /** After the preview's page was lost, the next render goes back to where the reader was. */
 export function restorePlace() {
   const doc = getDoc();
   // Keep a place still waiting for the render that the crash cut off.
-  if (!doc?.path || pendingRestore) return;
+  if (!settings.rememberReadingPosition || !doc?.path || pendingRestore) return;
   const hash = readingHash(editor.text);
+  const generation = settings.readingGeneration;
   const place = readingPositionFor(doc, hash);
-  if (place) pendingRestore = { place, hash };
+  if (place) pendingRestore = { place, hash, generation };
 }
 
 export function finishPreviewNavigation(revision: string | null) {
@@ -189,17 +198,23 @@ function show(next: Doc, how: 'opened' | 'reloaded' | 'saved' = 'opened', visit?
   setDirty(editor.text !== next.text || Boolean(next.copy));
   hideBanner();
   updateStats();
-  setEditing(how !== 'opened' && isEditing());
+  if (how === 'opened') {
+    const mode = settings.openMode;
+    setEditing(!isHelp(next) && (mode === 'editor' || (mode === 'last' && settings.lastEditing)));
+    if (visit || next.anchor) showPreview();
+    if (pendingLine !== null && isEditing()) editor.scrollToLine(pendingLine - 1);
+  }
   // Only a plain open restores; a reload or save keeps the reader where they are, or
   // where the open still waits to take them, and a search hit has its own line to show.
   if (how === 'opened') {
     pendingAnchor = next.anchor;
     pendingRestore = null;
   }
-  if (visit ? !isTop(visit.place) : how === 'opened' && next.path && pendingLine === null) {
+  if (visit ? !isTop(visit.place) : how === 'opened' && next.path && pendingLine === null && settings.rememberReadingPosition) {
     const hash = readingHash(next.text);
+    const generation = visit ? undefined : settings.readingGeneration;
     const place = visit ? placeIn(visit, next.text) : readingPositionFor(next, hash);
-    if (place) pendingRestore = { place, hash };
+    if (place) pendingRestore = { place, hash, generation };
   }
   if (how !== 'reloaded') void refreshRecentFiles();
   // The file may have changed in what the preview crashed on; a save brings nothing new.
@@ -458,8 +473,15 @@ async function relocate(id: number, move: (id: number) => Promise<Doc | null>) {
   try {
     const moved = await move(id);
     if (!moved?.path || getDoc()?.id !== id) return;
-    moveReadingPosition(doc.path!, moved.path);
-    if (doc.readingPath && moved.readingPath) moveReadingPosition(doc.readingPath, moved.readingPath);
+    if (settings.rememberReadingPosition) {
+      const generation = settings.readingGeneration;
+      const destination = moved.path;
+      void withReadingPositions(() => {
+        if (!settings.rememberReadingPosition || generation !== settings.readingGeneration) return;
+        moveReadingPosition(doc.path!, destination);
+        if (doc.readingPath && moved.readingPath) moveReadingPosition(doc.readingPath, moved.readingPath);
+      }).catch(console.warn);
+    }
     recordMove(doc.path!, moved.path);
     trackMoved(doc.path!, moved.path);
     show(moved, 'saved');

@@ -9,7 +9,7 @@ export type PreviewMessage =
   | { name: 'ready' }
   | { name: 'renderComplete'; revision: string | null }
   | { name: 'headingsExtracted'; headings: Heading[] }
-  | { name: 'readingPositionSaved'; base: string; revision: string | null; anchors: ReadingAnchor[]; ratio: number }
+  | { name: 'readingPositionSaved'; base: string; generation?: string; revision: string | null; anchors: ReadingAnchor[]; ratio: number }
   /** The reader jumped to another place of the page, from here. */
   | { name: 'jumped'; base: string; revision: string | null; anchors: ReadingAnchor[]; ratio: number }
   | { name: 'placeCaptured'; id: number; anchors: ReadingAnchor[]; ratio: number }
@@ -65,8 +65,10 @@ export function decodeMessage(data: unknown): PreviewMessage | null {
         ? { name, current: body.current, total: body.total, ...typeof body.heading === 'string' && { heading: body.heading } } : null;
     case 'readingPositionSaved':
     case 'jumped': {
+      if (name === 'readingPositionSaved' && isObject(body) && 'generation' in body && typeof body.generation !== 'string') return null;
       const place = isObject(body) ? decodePlace(body) : null;
       return isObject(body) && place ? { name, base: typeof body.base === 'string' ? body.base : '',
+        ...name === 'readingPositionSaved' && typeof body.generation === 'string' && { generation: body.generation },
         revision: typeof body.revision === 'string' ? body.revision : null, ...place } : null;
     }
     case 'placeCaptured': {
@@ -96,13 +98,15 @@ export interface PreviewCalls {
   setTheme: [id: string, dark: boolean];
   setFonts: [stacks: { body: string; heading: string; code: string }];
   setFontSize: [size: number];
+  setReadingStyle: [style: { lineHeight: number; paragraphSpacing: 'normal' | 'compact' | 'relaxed'; wrapCodeBlocks: boolean }];
+  cancelReadingSave: [generation: string];
   setPageWidth: [width: number | null];
   setMathOptions: [options: { bracketDelimiters: boolean }];
   setFrontMatterShown: [shown: boolean];
   setBaseURL: [url: string];
   setUILanguage: [strings: Record<string, string>];
   /** `editorLeads`: the editor was open already, so its place counts, not the preview's. */
-  setScrollSyncEnabled: [enabled: boolean, editorLeads?: boolean];
+  setScrollSyncEnabled: [enabled: boolean, editorLeads?: boolean, tasksEditable?: boolean];
   syncFromEditor: [line: number, fraction: number];
   search: [query: string, scroll: boolean, options?: { highlightCurrent: boolean }];
   searchNext: [];

@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct GeneralPrefsView: View {
+    @AppStorage("openMode") private var openMode = OpenMode.last
     @AppStorage(DocumentViewModel.restoreOnLaunchKey) private var restoreLastFile: Bool = true
     @AppStorage(DocumentViewModel.autoReloadKey) private var autoReload: Bool = true
     @AppStorage(AppDelegate.showsWelcomeAfterLastCloseKey) private var showsWelcomeAfterLastClose: Bool = false
@@ -12,6 +13,11 @@ struct GeneralPrefsView: View {
     var body: some View {
         Form {
             Section("Documents") {
+                Picker("Open documents in", selection: $openMode) {
+                    Text("Reading mode").tag(OpenMode.reading)
+                    Text("Editing mode").tag(OpenMode.editor)
+                    Text("Last used mode").tag(OpenMode.last)
+                }
                 Toggle("Reopen documents from last time on launch", isOn: $restoreLastFile)
                 Toggle("Auto-reload file when changed on disk", isOn: $autoReload)
                 Picker("After Closing the Last Document", selection: $showsWelcomeAfterLastClose) {
@@ -52,6 +58,7 @@ struct GeneralPrefsView: View {
                          : String(localized: "Finder opens .md and .markdown files with the app you set here."))
                 }
             }
+            Button("Reset Open Mode, Auto-Reload, and Close Action") { PreferencesView.Tab.general.restoreDefaults(in: DocumentSession.defaults) }
         }
         .onAppear {
             refreshDefaultStatus()
@@ -103,6 +110,7 @@ struct MarkdownPrefsView: View {
                     NotificationCenter.default.post(name: .pdfPageSizeChanged, object: newValue)
                 }
             }
+            Button("Reset This Tab") { PreferencesView.Tab.markdown.restoreDefaults(in: DocumentSession.defaults) }
         }
     }
 }

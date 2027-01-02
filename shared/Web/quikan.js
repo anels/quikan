@@ -23,6 +23,9 @@
         // What both apps' HTML export takes out of a copy of the page: the scripts, the on-screen
         // helpers, the search highlight, the folds and what makes a task clickable. Each app does the rest itself.
         cleanExport: function (root) {
+            root.style.removeProperty('--reading-line-height');
+            root.removeAttribute('data-paragraph-spacing');
+            root.removeAttribute('data-wrap-code');
             root.querySelectorAll('script, .code-copy-button, .quikan-fold-button, .quikan-footnote-popover, .quikan-lightbox')
                 .forEach(function (el) { el.remove(); });
             root.querySelectorAll('mark.quikan-search-hit').forEach(function (mark) { mark.replaceWith(...mark.childNodes); });
@@ -120,6 +123,23 @@
         setFontSize: function (size) {
             keepPlaceThrough(function () { document.documentElement.style.setProperty('--font-size', size + 'px'); });
         },
+
+        setReadingStyle: function ({ lineHeight, paragraphSpacing, wrapCodeBlocks }) {
+            const anchors = P.captureAnchors();
+            // Keep the same fraction of a long block when wrapping changes its height.
+            const first = anchors[0];
+            const height = first && first.node.getBoundingClientRect().height;
+            const root = document.documentElement;
+            root.style.setProperty('--reading-line-height', String(lineHeight));
+            root.dataset.paragraphSpacing = paragraphSpacing;
+            root.toggleAttribute('data-wrap-code', wrapCodeBlocks);
+            if (height && first.offset < 0) {
+                first.offset *= first.node.getBoundingClientRect().height / height;
+            }
+            P.restoreAnchors(anchors);
+        },
+
+        cancelReadingSave: P.cancelReadingSave,
 
         // Column width in px, or null for the full window. The host clamps it.
         setPageWidth: function (width) {

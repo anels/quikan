@@ -24,6 +24,21 @@ module.exports = async function () {
     assert.ok(w.scrollY > 0);
   });
 
+  await test('clearing positions cancels queued saves and outgoing capture until the reader scrolls', async () => {
+    const { w } = await freshPage();
+    await render(w, paragraphs(20));
+    fakeLayout(w);
+    w.scrollTo(0, 300);
+    w.Quikan.cancelReadingSave();
+    w.dispatchEvent(new w.Event('pagehide'));
+    assert.strictEqual(w.__cap.readingPositionSaved.length, 0);
+    assert.strictEqual(w.Quikan.newDocument(true), null);
+    await render(w, paragraphs(21));
+    w.Quikan.cancelReadingSave();
+    assert.ok((await savedPlace(w, 400)).ratio > 0);
+    assert.ok(w.Quikan.newDocument(true).ratio > 0);
+  });
+
   await test('a document switch captures its last scroll position before resetting', async () => {
     const { w } = await freshPage();
     await render(w, '# A\n\n' + paragraphs(20));

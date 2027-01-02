@@ -9,6 +9,7 @@ struct TableOfContentsView: View {
 
     /// Anchors survive a re-render and the parent resets this state on a new document.
     @State private var collapsed: Set<Data> = []
+    @AppStorage("outlineMaxLevel") private var outlineMaxLevel = 6
     @State private var filterQuery = ""
     @State private var filteredCollapsed: Set<Data> = []
 
@@ -21,7 +22,9 @@ struct TableOfContentsView: View {
                 filter
                     .onChange(of: query) { filteredCollapsed.removeAll() }
                 let nodes = tree
-                if nodes.isEmpty {
+                if nodes.isEmpty && query.isEmpty {
+                    ContentUnavailableView("No headings found", systemImage: "list.bullet.indent")
+                } else if nodes.isEmpty {
                     ContentUnavailableView {
                         Label("No matching headings", systemImage: "magnifyingglass")
                     } actions: {
@@ -56,7 +59,11 @@ struct TableOfContentsView: View {
 
     /// A heading nests under the nearest preceding heading of a smaller level,
     /// so H2s under an H1 fold together and an H1→H3 jump still nests.
-    private var tree: [TOCNode] { Self.tree(sidebarVM.tocItems, matching: query) }
+    private var tree: [TOCNode] {
+        // A filter searches all headings, even those hidden at this depth.
+        let items = query.isEmpty ? sidebarVM.outline(through: outlineMaxLevel) : sidebarVM.tocItems
+        return Self.tree(items, matching: query)
+    }
 
     static func tree(_ items: [TOCItem], matching query: String) -> [TOCNode] {
         var children: [Int: [Int]] = [:]

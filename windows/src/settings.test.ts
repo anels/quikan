@@ -63,6 +63,23 @@ describe('settings', () => {
     expect(settings.pageWidth).toBe(760);
   });
 
+  it('bounds stored reading and editor values and falls back on unknown modes', () => {
+    localStorage.setItem('openMode', 'other');
+    localStorage.setItem('paragraphSpacing', 'other');
+    localStorage.setItem('outlineMaxLevel', '12');
+    localStorage.setItem('editorFontSize', '-1');
+    localStorage.setItem('readingLineHeight', '1.739');
+    expect(settings.openMode).toBe('reading');
+    expect(settings.paragraphSpacing).toBe('normal');
+    expect(settings.outlineMaxLevel).toBe(6);
+    expect(settings.editorFontSize).toBe(10);
+    expect(settings.readingLineHeight).toBe(1.7);
+    settings.editorFontSize = 0;
+    expect(settings.editorFontSize).toBe(0);
+    settings.readingLineHeight = 12;
+    expect(settings.readingLineHeight).toBe(2);
+  });
+
   it('read an unknown tab as the first one', () => {
     settings.sidebarTab = 'files';
     expect(settings.sidebarTab).toBe('files');

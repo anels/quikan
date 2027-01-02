@@ -10,6 +10,8 @@ struct AppearanceSnapshot {
     ]
     private let saved: [String: Any]
 
+    init() { saved = [:] }
+
     init(_ defaults: UserDefaults) {
         var values: [String: Any] = [:]
         for key in Self.keys { values[key] = defaults.object(forKey: key) }
@@ -76,9 +78,7 @@ struct AppearancePrefsView: View {
             if let preview {
                 Section {
                     Text("Changes apply to all documents.").foregroundStyle(.secondary)
-                    if preview.renderer.windowThemeOverride != nil {
-                        Button("Use Settings Theme") { preview.renderer.useSettingsTheme() }
-                    }
+                    TemporaryThemeNotice(renderer: preview.renderer)
                 }
             } else if let session = DocumentSession.frontDocument {
                 Button {
@@ -89,6 +89,7 @@ struct AppearancePrefsView: View {
                     Label("Adjust Beside Document", systemImage: "sidebar.right")
                 }
                 .help(Text(verbatim: session.document.saveName))
+                TemporaryThemeNotice(renderer: session.renderer, documentName: session.document.saveName)
             }
 
             Section("Theme") {
@@ -163,8 +164,8 @@ struct AppearancePrefsView: View {
                     .frame(maxWidth: 260)
                 }
 
-                fontFamilyPicker("Body Font", defaultLabel: "System", selection: $bodyFont)
-                fontFamilyPicker("Heading Font", defaultLabel: "Same as Body", selection: $headingFont)
+                Self.fontFamilyPicker("Body Font", defaultLabel: "System", selection: $bodyFont)
+                Self.fontFamilyPicker("Heading Font", defaultLabel: "Same as Body", selection: $headingFont)
 
                 let choices = codeFontChoices
                 Picker("Code Font", selection: $codeFont) {
@@ -217,11 +218,13 @@ struct AppearancePrefsView: View {
             Spacer()
             if let preview {
                 Button("Done") { preview.appearancePreview = nil }
+            } else {
+                Button("Reset This Tab") { PreferencesView.Tab.appearance.restoreDefaults(in: DocumentSession.defaults) }
             }
         }
     }
 
-    private func fontFamilyPicker(_ title: LocalizedStringKey, defaultLabel: LocalizedStringKey, selection: Binding<String>) -> some View {
+    static func fontFamilyPicker(_ title: LocalizedStringKey, defaultLabel: LocalizedStringKey, selection: Binding<String>) -> some View {
         let family = selection.wrappedValue
         return Picker(title, selection: selection) {
             Text(defaultLabel).tag("")
@@ -243,6 +246,22 @@ struct AppearancePrefsView: View {
         Picker(label, selection: selection) {
             ForEach(themes) { theme in
                 Text(theme.displayName).tag(theme)
+            }
+        }
+    }
+}
+
+private struct TemporaryThemeNotice: View {
+    @ObservedObject var renderer: RenderViewModel
+    var documentName: String?
+
+    var body: some View {
+        if renderer.windowThemeOverride != nil {
+            LabeledContent {
+                Button("Use Settings Theme") { renderer.useSettingsTheme() }
+            } label: {
+                if let documentName { Text(verbatim: documentName).lineLimit(1) }
+                Text("This window uses a temporary theme.")
             }
         }
     }

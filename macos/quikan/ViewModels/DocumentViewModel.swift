@@ -175,6 +175,7 @@ final class DocumentViewModel: ObservableObject {
 
     /// Grows each time another document takes the window, unlike a reload.
     private(set) var documentNumber = 0
+    var onFileOpened: (() -> Void)?
 
     @discardableResult
     func load(url: URL) -> Bool {
@@ -195,6 +196,7 @@ final class DocumentViewModel: ObservableObject {
             refreshReadOnly()
             saveLastOpened(url: url)
             recentDocuments.note(url: url)
+            onFileOpened?()
             return true
         } catch {
             if let fileURL {

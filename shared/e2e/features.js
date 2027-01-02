@@ -887,6 +887,20 @@ module.exports = async function () {
     assert.deepStrictEqual(enabled(), [false, false, false, false, true]);
   });
 
+  await test('tasks stay editable with scroll sync off, until the editor closes', async () => {
+    const { w } = await freshPage();
+    await render(w, '- [ ] one\n\n' + paragraphs(20));
+    fakeLayout(w);
+    w.Quikan.setScrollSyncEnabled(false, false, true);
+    w.Quikan.syncFromEditor(16, 0);
+    assert.strictEqual(w.scrollY, 0);
+    const box = w.document.querySelector('input');
+    box.click();
+    assert.strictEqual(w.__cap.taskToggled[0].checked, true);
+    w.Quikan.setScrollSyncEnabled(false);
+    assert.ok(box.disabled);
+  });
+
   await test('tasks: unfinished markers and links leave neighboring tasks clickable', async () => {
     const { w } = await freshPage();
     w.Quikan.setScrollSyncEnabled(true);

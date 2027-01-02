@@ -12,6 +12,19 @@ final class RecordingRendererBridge: RendererBridge {
         commands.append(command)
     }
 
+    var onReplace: ((@escaping @MainActor (ReadingPosition) -> Void) -> Void)?
+
+    func replaceDocument(captureOutgoing: @escaping @MainActor (ReadingPosition) -> Void) {
+        onReplace?(captureOutgoing)
+        send(.newDocument)
+    }
+
+    var onCancel: ((@escaping @MainActor () -> Void) -> Void)?
+
+    func cancelReadingSave(completion: @escaping @MainActor () -> Void) {
+        if let onCancel { onCancel(completion) } else { completion() }
+    }
+
     var onReturn: ((ReadingPosition, @MainActor (ReadingPosition?) -> Void) -> Void)?
 
     func returnToPlace(_ position: ReadingPosition, completion: @escaping @MainActor (ReadingPosition?) -> Void) {

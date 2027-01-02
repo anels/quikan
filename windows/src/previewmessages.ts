@@ -1,5 +1,5 @@
 import { $ } from './dom';
-import { applyFonts, applyFontSize, applyFrontMatter, applyMathOptions, applyPageWidth, applyRendererLanguage, applyTheme } from './appearance';
+import { applyFonts, applyFontSize, applyFrontMatter, applyMathOptions, applyPageWidth, applyReadingStyle, applyRendererLanguage, applyTheme } from './appearance';
 import { report, showBanner } from './banner';
 import type { PreviewMessage } from './bridge';
 import { changesSeen, sendChanges } from './changes';
@@ -7,12 +7,13 @@ import { finishPreviewNavigation, open, restorePlace, showPreviewStopped } from 
 import { previewMatchesChanged, refreshSearchLayout } from './findbar';
 import { t } from './i18n';
 import { invoke } from './ipc';
-import { isSplitView, tellInSight } from './layout';
+import { applyScrollSync, isSplitView, tellInSight } from './layout';
 import { documentHTMLReceived, previewInterruptedExport } from './output';
 import { showCurrentHeading, showHeadings } from './outline';
 import { editor, preview } from './panes';
-import { readingPositionFor, saveReadingPosition } from './readingposition';
+import { readingPositionFor, saveReadingPosition, withReadingPositions } from './readingposition';
 import { advancePreviewGeneration, documentRevision, getDoc, readingHash } from './session';
+import { settings } from './settings';
 import { handleKey } from './shortcuts';
 import { placeCaptured, recordJump } from './visits';
 
@@ -33,12 +34,14 @@ export function onPreviewMessage(message: PreviewMessage) {
       // The base URL goes first: applying the theme draws the document.
       const doc = getDoc();
       if (doc) preview.call('setBaseURL', doc.baseUrl);
+      if (settings.readingGeneration) preview.call('cancelReadingSave', settings.readingGeneration);
       applyFontSize();
       applyFonts();
       applyPageWidth();
+      applyReadingStyle();
       applyMathOptions();
       applyFrontMatter();
-      preview.call('setScrollSyncEnabled', isSplitView());
+      applyScrollSync();
       tellInSight();
       applyRendererLanguage();
       applyTheme();
@@ -71,23 +74,27 @@ export function onPreviewMessage(message: PreviewMessage) {
       previewMatchesChanged(message.current, message.total, message.heading);
       break;
     case 'scrollSync':
-      if (isSplitView()) editor.scrollToLine(message.line);
+      if (isSplitView() && settings.syncScrolling) editor.scrollToLine(message.line);
       break;
     case 'taskToggled':
       if (isSplitView()) editor.setTask(message.line, message.text, message.checked);
       break;
     case 'readingPositionSaved': {
       const doc = getDoc();
-      if (doc?.path && message.base === doc.baseUrl) {
-        const path = doc.readingPath ?? doc.path;
-        const hash = readingHash(editor.text);
-        if (message.revision === documentRevision()) {
-          saveReadingPosition(path, hash, message, doc.path);
+      if (!settings.rememberReadingPosition || !doc?.path || message.base !== doc.baseUrl) break;
+      const original = doc.path;
+      const path = doc.readingPath ?? original;
+      const hash = readingHash(editor.text);
+      const current = message.revision === documentRevision();
+      void withReadingPositions(() => {
+        if (!settings.rememberReadingPosition || (message.generation ?? '') !== settings.readingGeneration) return;
+        if (current) {
+          saveReadingPosition(path, hash, message, original);
         } else if (!readingPositionFor(doc, hash)) {
           // The empty hash never trusts an old index. A unique block or the ratio can still work.
-          saveReadingPosition(path, '', message, doc.path);
+          saveReadingPosition(path, '', message, original);
         }
-      }
+      }).catch(console.warn);
       break;
     }
     case 'jumped':

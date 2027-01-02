@@ -73,11 +73,16 @@ it('inserts a link only in an editor that takes text', async () => {
   key('e', { ctrlKey: true });
 });
 
-it('follows the system theme again', async () => {
-  const { settings } = await import('./settings');
+it('overrides the theme only in this window until Use Settings Theme', async () => {
+  const { currentTheme, settings } = await import('./settings');
+  settings.theme = 'nord';
   await run('Theme: GitHub Light');
-  expect(settings.theme).not.toBe('system');
+  expect(currentTheme().id).toBe('github-light');
+  expect(settings.theme).toBe('nord');
   const { t } = await import('./i18n');
   await run(t('followSystemAppearance'));
-  expect(settings.theme).toBe('system');
+  expect(currentTheme().id).toBe('github-light');
+  expect(settings.theme).toBe('nord');
+  await run(t('useSettingsTheme'));
+  expect(currentTheme().id).toBe('nord');
 });

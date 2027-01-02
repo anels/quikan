@@ -86,6 +86,53 @@ final class MarkdownEditorViewTests: XCTestCase {
         return (view, vm, renderVM, state, window)
     }
 
+    @MainActor
+    func testLiveEditorSettingsKeepSelectionUndoAndUnsavedText() async throws {
+        let defaults = try makeDefaults()
+        let vm = DocumentViewModel(settings: defaults)
+        vm.newDocument()
+        let text = String(repeating: "long line ", count: 80)
+        vm.text = text
+        let state = EditorState()
+        let view = NSHostingView(rootView: EditorHost(
+            documentVM: vm, editorSearch: EditorSearchController(), renderVM: RenderViewModel(settings: defaults),
+            state: state).defaultAppStorage(defaults))
+        let window = window(with: view)
+        try await waitUntil { self.firstTextView(in: view)?.string == text }
+        let editor = try XCTUnwrap(firstTextView(in: view))
+        window.makeFirstResponder(editor)
+        editor.insertText("typed ", replacementRange: NSRange(location: 0, length: 0))
+        try await waitUntil { vm.text == "typed " + text }
+        let selection = editor.selectedRange()
+        let scroll = try XCTUnwrap(editor.enclosingScrollView)
+        XCTAssertFalse(scroll.hasHorizontalScroller)
+        defaults.set("Menlo", forKey: "editorFont")
+        defaults.set(22, forKey: "editorFontSize")
+        defaults.set(false, forKey: "editorWordWrap")
+        try await waitUntil { scroll.hasHorizontalScroller && editor.font?.pointSize == 22 }
+        XCTAssertEqual(editor.font?.familyName, "Menlo")
+        XCTAssertGreaterThan(editor.frame.width, scroll.contentSize.width)
+        state.size = 19
+        await drain()
+        XCTAssertEqual(editor.font?.pointSize, 22)
+        PreferencesView.Tab.editor.restoreDefaults(in: defaults)
+        try await waitUntil { !scroll.hasHorizontalScroller && editor.font?.pointSize == 19 }
+        XCTAssertTrue(firstTextView(in: view) === editor)
+        XCTAssertEqual(editor.frame.width, scroll.contentSize.width, accuracy: 1)
+        XCTAssertTrue(vm.isDirty)
+        XCTAssertEqual(editor.selectedRange(), selection)
+        editor.undoManager?.undo()
+        try await waitUntil { vm.text == text }
+        editor.setMarkedText("に", selectedRange: NSRange(location: 1, length: 0),
+                             replacementRange: NSRange(location: 0, length: 0))
+        defaults.set(false, forKey: "editorWordWrap")
+        defaults.set(21, forKey: "editorFontSize")
+        try await waitUntil { scroll.hasHorizontalScroller && editor.font?.pointSize == 21 }
+        XCTAssertTrue(editor.hasMarkedText())
+        XCTAssertEqual(editor.string, "に" + text)
+        editor.unmarkText()
+    }
+
     /// It opens where the preview is, and Next Section goes on from there.
     @MainActor
     func test_openedEditor_startsAtThePreviewsPlace() async throws {

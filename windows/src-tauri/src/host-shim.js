@@ -19,8 +19,13 @@
     // drawn, so a late save is not filed under the next document.
     let base;
     let drawn;
+    let generation;
     ['readingPositionSaved', 'jumped'].forEach(function (name) {
-        handlers[name] = { postMessage: function (body) { post(name, Object.assign({ base: drawn, revision: window.QuikanParts.exportPage().revision }, body)); } };
+        handlers[name] = { postMessage: function (body) {
+            const message = Object.assign({ base: drawn, revision: window.QuikanParts.exportPage().revision }, body);
+            if (name === 'readingPositionSaved' && generation) { message.generation = generation; }
+            post(name, message);
+        } };
     });
     window.webkit = { messageHandlers: handlers };
 
@@ -39,7 +44,7 @@
     }
 
     const allowed = ['setContent', 'setTheme', 'setFonts', 'setFontSize', 'setPageWidth', 'setMathOptions', 'setFrontMatterShown', 'setBaseURL',
-        'setScrollSyncEnabled', 'syncFromEditor', 'search', 'searchNext', 'searchPrevious',
+        'setReadingStyle', 'cancelReadingSave', 'setScrollSyncEnabled', 'syncFromEditor', 'search', 'searchNext', 'searchPrevious',
         'clearSearch', 'scrollToAnchor', 'scrollHeading', 'scrollToLine', 'setUILanguage',
         'restoreReadingPosition', 'returnToPlace', 'setChanges', 'setInSight', 'nextChange', 'previousChange'];
 
@@ -141,6 +146,8 @@
         if (call === 'setTheme') { setScheme((event.data.args || [])[1]); }
         enqueue(call, function () {
             if (call === 'setBaseURL') { base = event.data.args[0]; }
+            // Old messages already in transit must not repopulate cleared history.
+            if (call === 'cancelReadingSave') { generation = event.data.args?.[0]; }
             const done = window.Quikan[call].apply(window.Quikan, event.data.args || []);
             if (call !== 'setContent') { return done; }
             return Promise.resolve(done).then(function () { drawn = base; });

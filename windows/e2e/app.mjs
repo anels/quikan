@@ -7,6 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { waitForDebugPort } from './debug-port.mjs';
 
 const exe = resolve(process.argv[2] ?? 'src-tauri/target/debug/quikan.exe');
 const root = mkdtempSync(join(tmpdir(), 'quikan-app-'));
@@ -36,6 +37,7 @@ writeFileSync(join(docs, 'long.wav'), wav);
 const source = '\uFEFF# First\r\n\r\n==marked== note[^1]\r\n\r\n```mermaid\r\ngraph LR\r\n A-->B\r\n```\r\n\r\n'
   + '![ok](ok.png) ![outside](../outside.png) ![cjk](中%20文.png) [empty]()\r\n\r\n'
   + '![escape](..%2Foutside.png)\r\n\r\n```js\r\nlet a;\r\nlet b;\r\n```\r\n\r\n'
+  + '> First paragraph\r\n>\r\n> Second paragraph\r\n\r\n'
   + 'filler\r\n\r\n'.repeat(60)
   + '[other](other.md)\r\n\r\n<script>window.PWNED=1</script><img src=x onerror="window.PWNED=2">\r\n\r\n[^1]: the note\r\n';
 writeFileSync(file, source);
@@ -75,12 +77,11 @@ const exited = new Promise((r) => app.on('exit', r));
 
 async function connect() {
   const portFile = join(profile, 'EBWebView', 'DevToolsActivePort');
-  for (let i = 0; i < 80 && !existsSync(portFile); i++) await sleep(250);
-  if (!existsSync(portFile)) {
+  const port = await waitForDebugPort(() => readFileSync(portFile, 'utf8'), sleep);
+  if (!port) {
     throw new Error(`no debugging port; the app ${app.exitCode === null ? 'is running' : `exited with ${app.exitCode}`}, `
       + `its profile ${existsSync(profile) ? 'exists' : 'was not created'}`);
   }
-  const port = readFileSync(portFile, 'utf8').split('\n')[0];
   let page;
   for (let i = 0; i < 40 && !page; i++) {
     page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
@@ -238,11 +239,25 @@ try {
   const topOf = (selector) => main(`document.querySelector('${selector}').getBoundingClientRect().top`);
   await click('#menuSettings');
   const tabRow = [];
-  for (const tab of ['general', 'appearance', 'markdown']) {
+  for (const tab of ['general', 'appearance', 'reading', 'editor', 'markdown']) {
     await click(`.settings-tab[data-tab="${tab}"]`);
     tabRow.push(await topOf('.settings-header'));
   }
   check('the settings tabs stay in place', new Set(tabRow).size === 1, tabRow);
+  await click('.settings-tab[data-tab="reading"]');
+  await main(`(() => {
+    const slider = document.getElementById('setReadingLineHeight');
+    slider.value = '1.9';
+    slider.dispatchEvent(new Event('input'));
+  })()`);
+  check('line height reaches paragraphs inside quotes', await until(() => preview(`(() => {
+    const style = getComputedStyle(document.querySelector('blockquote p'));
+    return Math.abs(parseFloat(style.lineHeight) / parseFloat(style.fontSize) - 1.9) < 0.01;
+  })()`)));
+  await click('#setWrapCodeBlocks');
+  check('code wrapping reaches the sandboxed preview', await until(() => preview(`document.documentElement.hasAttribute('data-wrap-code')`)));
+  await click('#restoreDefaults');
+  check('restoring Reading turns wrapping back off', await until(() => preview(`!document.documentElement.hasAttribute('data-wrap-code')`)));
   await main(`document.getElementById('settings').close()`);
 
   // The last session's folder may be open; closing it here is not remembered.
@@ -413,8 +428,27 @@ try {
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...undo });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', ...undo });
   await sleep(600);
-  check('undo never brings back the previous file',
-    (await main(`document.querySelector('#editor .cm-content').textContent`)).startsWith('# Second'));
+  // CodeMirror changes which lines it renders when the caret scrolls back into view.
+  const firstLine = () => main(`document.querySelector('#editor .cm-line').textContent`);
+  const unsaved = () => main(`document.getElementById('title').textContent.includes('•')`);
+  check('undo never brings back the previous file', (await firstLine()) === '# Second');
+
+  // Change preferences from another window without taking focus from the IME.
+  await send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
+  const editorSettings = (wrap, size) => main(`(() => {
+    for (const [key, value] of [['editorWordWrap', '${wrap}'], ['editorFontSize', '${size}']]) {
+      localStorage.setItem(key, value);
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue: value }));
+    }
+  })()`);
+  await editorSettings('0', '23');
+  check('live editor settings keep marked text', (await firstLine()) === 'に# Second');
+  await send('Input.insertText', { text: '日' });
+  check('composition commits once', await until(async () => (await firstLine()) === '日# Second' && await unsaved()));
+  await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...undo });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...undo });
+  check('composition undoes once', await until(async () => (await firstLine()) === '# Second' && !(await unsaved())));
+  await editorSettings('1', '0');
 
   const changed = () => preview(`[...document.querySelectorAll('.quikan-changed')].map((e) => e.textContent.trim()).join()`);
   const reread = async (body) => {
@@ -551,7 +585,7 @@ try {
     && wide.printed && wide.printed[1] > 100, JSON.stringify({ wide: wide.printed, narrow: narrow.printed }));
 
   await type('closing ');
-  check('new text marks the document unsaved', (await main(`document.getElementById('title').textContent`)).includes('•'));
+  check('new text marks the document unsaved', await unsaved());
   closeWindow();
   await until(() => main(`document.getElementById('confirm').open`));
   check('closing with changes asks first', app.exitCode === null && (await main(`document.getElementById('confirm').open`)));

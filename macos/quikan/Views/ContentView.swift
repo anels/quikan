@@ -166,6 +166,7 @@ struct ContentView: View {
                                 editorSearch: session.editorSearch,
                                 renderVM: renderVM
                             )
+                            .defaultAppStorage(DocumentSession.defaults)
                             .frame(minWidth: 250)
                         }
                         // Always mounted, so the web view is never torn down.
