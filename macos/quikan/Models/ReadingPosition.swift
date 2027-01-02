@@ -7,8 +7,22 @@ struct ReadingPosition: Equatable {
         let at: Int
         let nth: Int
         let ratio: Double
+        /// The page's digest of the block, which finds it again after the text changed.
+        let signature: String?
 
-        var payload: [String: Any] { ["at": at, "nth": nth, "ratio": ratio] }
+        var payload: [String: Any] {
+            var fields: [String: Any] = ["at": at, "nth": nth, "ratio": ratio]
+            fields["signature"] = signature
+            return fields
+        }
+    }
+
+    /// The form of `digest` in quikan-text.js. Anything else could be the block's text.
+    private static func signature(_ value: Any?) -> String? {
+        guard let value = value as? String,
+              value.range(of: #"\A[0-9a-z]{1,7}\.[0-9a-z]{1,7}\.[0-9]{1,10}\z"#, options: .regularExpression) != nil
+        else { return nil }
+        return value
     }
 
     static func revision(of text: String, bracketDelimiters: Bool = false) -> Data {
@@ -31,7 +45,7 @@ struct ReadingPosition: Equatable {
                   let at = anchor["at"] as? Int, at >= 0,
                   let nth = anchor["nth"] as? Int, nth >= 0,
                   let offset = anchor["ratio"] as? Double, (0...1).contains(offset) else { return nil }
-            return Anchor(at: at, nth: nth, ratio: offset)
+            return Anchor(at: at, nth: nth, ratio: offset, signature: Self.signature(anchor["signature"]))
         }
     }
 
@@ -43,8 +57,23 @@ struct ReadingPosition: Equatable {
 @MainActor
 final class ReadingHistory {
     private static let key = "readingPositions"
+    static let rememberKey = "rememberReadingPosition"
+
+    private static func enabled(in settings: UserDefaults) -> Bool {
+        settings.object(forKey: rememberKey) == nil || settings.bool(forKey: rememberKey)
+    }
+
+    static func clear(in settings: UserDefaults) {
+        settings.removeObject(forKey: key)
+        cancelPendingSaves(in: settings)
+    }
+
+    static func cancelPendingSaves(in settings: UserDefaults) {
+        NotificationCenter.default.post(name: .readingSavesCancelled, object: settings)
+    }
+
     private let settings: UserDefaults
-    private var documentURL: URL?
+    private(set) var documentURL: URL?
     private var path: String? { documentURL?.standardizedFileURL.path }
     private var pendingOpen = true
     private var fragmentRevision: Data?
@@ -60,7 +89,7 @@ final class ReadingHistory {
     static func moveSavedPosition(from source: URL, to destination: URL, settings: UserDefaults) {
         let old = source.standardizedFileURL.path
         let new = destination.standardizedFileURL.path
-        guard old != new, var entries = settings.array(forKey: key) as? [[String: Any]],
+        guard enabled(in: settings), old != new, var entries = settings.array(forKey: key) as? [[String: Any]],
               let position = entries.first(where: { $0["path"] as? String == old }) else { return }
         entries.removeAll { $0["path"] as? String == old || $0["path"] as? String == new }
         var moved = position
@@ -93,6 +122,12 @@ final class ReadingHistory {
         pendingOpen = false
     }
 
+    func cancelSavedRestore() {
+        if let documentURL, isReload || (documentURL.fragment ?? "").isEmpty {
+            cancelPendingRestore()
+        }
+    }
+
     func parserChanged(text: String, bracketDelimiters: Bool) {
         guard pendingOpen else { return }
         // Discard old coordinates, but honor a link once the new layout is ready.
@@ -113,7 +148,7 @@ final class ReadingHistory {
     }
 
     func save(_ position: ReadingPosition, revision: Data) {
-        guard !pendingOpen, let path else { return }
+        guard Self.enabled(in: settings), !pendingOpen, let path else { return }
         isPlaceOfReplacedFile = false
         var recent = entries.filter { $0["path"] as? String != path }
         // The top is the default: nothing to remember, and an older place goes.
@@ -131,7 +166,7 @@ final class ReadingHistory {
         if !isReload, let fragment = documentURL?.fragment(percentEncoded: false), !fragment.isEmpty {
             return .scrollToAnchor(fragment)
         }
-        guard let path, let saved = entries.first(where: { $0["path"] as? String == path }),
+        guard Self.enabled(in: settings), let path, let saved = entries.first(where: { $0["path"] as? String == path }),
               let payload = saved["position"], let position = ReadingPosition(payload) else { return nil }
         return .restoreReadingPosition(position, trusted: saved["digest"] as? Data == revision)
     }

@@ -3,7 +3,7 @@ import { chooseTheme } from './appearance';
 import { t } from './i18n';
 import { hideMenus } from './openmenus';
 import { exportHTML, exportPDF, print } from './output';
-import { settings } from './settings';
+import { windowTheme } from './settings';
 import { themes } from './themes';
 
 /** A menu button: closes every menu, then shows its own unless it was open. */
@@ -26,11 +26,13 @@ function menuItem(label: string, run: () => void, checked?: boolean): HTMLButton
 export function showThemeMenu(): void {
   const menu = $('themeMenu');
   const items = [{ id: 'system', name: t('followSystemAppearance') }, ...themes].map(({ id, name }) => {
-    const item = menuItem(name, () => chooseTheme(id), settings.theme === id);
+    const item = menuItem(name, () => chooseTheme(id), windowTheme === id);
     item.dataset.theme = id;
     return item;
   });
-  menu.replaceChildren(...items);
+  const useSettings = menuItem(t('useSettingsTheme'), () => chooseTheme(null), windowTheme === null);
+  useSettings.dataset.theme = 'settings';
+  menu.replaceChildren(useSettings, el('div', { className: 'menu-divider' }), ...items);
   menu.hidden = false;
 }
 

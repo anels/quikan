@@ -179,6 +179,7 @@ enum RendererProcessPool {
 
         context.coordinator.webView = webView
         renderVM.webView = webView
+        webView.addressToCopy = { [weak coordinator = context.coordinator] in coordinator?.addressToCopy($0) }
         // Install it before loading, so the first paint already uses the theme's colours.
         renderVM.installInitialThemeScript()
         renderVM.schemeHandler = context.coordinator.schemeHandler
@@ -238,6 +239,7 @@ enum RendererProcessPool {
                 renderVM.noteRenderFailed(reason: reason)
             case .linkHovered:
                 let href = message.body as? String ?? ""
+                (webView as? RendererWebView)?.hoveredHref = href
                 let url = href.hasPrefix("#")
                     ? nil
                     : Self.resolveLinkURL(href, relativeTo: schemeHandler.baseDirectory)
@@ -299,20 +301,50 @@ enum RendererProcessPool {
         /// Resolves a link's raw href against the directory of the open Markdown
         /// file. The page itself is renderer.html inside the app bundle, so the
         /// WebView's own resolution would point relative links into the bundle.
+        /// The decoded name comes first and then the name as written, as in
+        /// `link_action` on Windows, and only a file inside the folder decides it.
         ///
         /// - Returns: nil for a relative href when no file is open, since there
-        ///   is nothing to resolve it against.
+        ///   is nothing to resolve it against, and for an empty one, which the
+        ///   page sends when the pointer leaves a link.
         static func resolveLinkURL(_ href: String, relativeTo directory: URL?) -> URL? {
             if let url = URL(string: href), url.scheme != nil {
                 return url
             }
-            guard let directory else { return nil }
+            guard let directory, !href.isEmpty else { return nil }
             let base = directory.hasDirectoryPath
                 ? directory
                 : URL(fileURLWithPath: directory.path, isDirectory: true)
-            guard let url = URL(string: href, relativeTo: base)?.absoluteURL else { return nil }
-            // standardizedFileURL strips the fragment that overrides a saved position.
-            return url.isFileURL ? url.standardized : url
+            let parts = href.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+            let path = String(parts[0].prefix { $0 != "?" })
+            // URL(string:) would encode every "%" of a path that holds one literal "%".
+            // "./" keeps "~" a name, and isDirectory keeps the disk out of it before the check below.
+            let candidates = [LocalFileContainment.percentDecoded(path), path].map {
+                URL(fileURLWithPath: $0.hasPrefix("/") ? $0 : "./" + $0, isDirectory: false, relativeTo: base).absoluteURL.standardized
+            }
+            let url = candidates.first {
+                LocalFileContainment.contains($0, in: base) && FileManager.default.fileExists(atPath: $0.path)
+            } ?? candidates[0]
+            return parts.count == 2 ? withFragment(String(parts[1]), url) : url
+        }
+
+        private static func withFragment(_ fragment: String, _ url: URL) -> URL? {
+            var parts = URLComponents(url: url, resolvingAgainstBaseURL: true)
+            parts?.fragment = LocalFileContainment.percentDecoded(fragment)
+            return parts?.url
+        }
+
+        /// What Copy Link gives for a link that WebKit resolves against the app
+        /// bundle: the address that opening it would use, or the link as written
+        /// in a document without a file. nil for a link with a scheme, which
+        /// WebKit copies right.
+        @MainActor
+        func addressToCopy(_ href: String) -> String? {
+            if URL(string: href)?.scheme != nil { return nil }
+            let url = href.hasPrefix("#")
+                ? renderVM.documentURL.flatMap { Self.withFragment(String(href.dropFirst()), $0) }
+                : Self.resolveLinkURL(href, relativeTo: schemeHandler.baseDirectory)
+            return url?.absoluteString ?? href
         }
 
         private func handleHeadingsExtracted(_ body: Any) {
@@ -465,6 +497,12 @@ enum RendererProcessPool {
 /// step before the real frame. The web view would paint that empty viewport as
 /// a white flash; such frames are never meaningful for the preview, so ignore them.
 final class RendererWebView: WKWebView {
+    /// Replaced by tests, which must leave the user's clipboard alone.
+    var pasteboard = NSPasteboard.general
+    /// The raw href of the link under the pointer, as the page last reported it.
+    var hoveredHref = ""
+    var addressToCopy: (String) -> String? = { _ in nil }
+
     override init(frame: CGRect, configuration: WKWebViewConfiguration) {
         super.init(frame: frame, configuration: configuration)
         // Show the SwiftUI background (the theme's colour) until the page has painted.
@@ -490,6 +528,28 @@ final class RendererWebView: WKWebView {
         ].contains(item.identifier?.rawValue) {
             menu.removeItem(item)
         }
+        if let item = menu.items.first(where: { $0.identifier?.rawValue == "WKMenuItemIdentifierCopyLink" }) {
+            retargetCopyLink(item)
+        }
+    }
+
+    /// WebKit's own action copies a relative link as a path in the app bundle.
+    private func retargetCopyLink(_ item: NSMenuItem) {
+        if hoveredHref.isEmpty {
+            // Nothing says which link it is, so the item is greyed out.
+            item.action = nil
+            item.isEnabled = false
+        } else if let address = addressToCopy(hoveredHref) {
+            item.target = self
+            item.action = #selector(copyAddress(_:))
+            item.representedObject = address
+        }
+    }
+
+    @objc private func copyAddress(_ item: NSMenuItem) {
+        guard let address = item.representedObject as? String else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(address, forType: .string)
     }
 
     override func setFrameSize(_ newSize: NSSize) {

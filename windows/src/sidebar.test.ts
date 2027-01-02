@@ -58,6 +58,75 @@ describe('sidebar trees', () => {
     expect(sent).toContainEqual({ call: 'scrollToAnchor', args: ['c', true] });
   });
 
+  /** The row with the focus, and which of its two buttons has it. */
+  const focusedButton = () => {
+    const button = document.activeElement!;
+    return [button.closest('.toc-row')?.querySelector('.toc-title')?.textContent, button.classList[0]];
+  };
+  const button = (list: string, row: number, kind: string) =>
+    document.querySelectorAll(`#${list} .toc-row`)[row].querySelector<HTMLElement>(`.${kind}`)!;
+  /** What Enter does in the app. */
+  const activate = (target: HTMLElement) => { target.focus(); target.click(); };
+
+  it('the focus stays on its button when the outline is drawn again', async () => {
+    await start('# A');
+    const headings = [
+      { level: 1, title: 'A', anchor: 'a' },
+      { level: 2, title: 'B', anchor: 'b' },
+      { level: 1, title: 'D', anchor: 'd' },
+    ];
+    fromPreview('headingsExtracted', headings);
+    activate(button('toc', 0, 'toc-chevron'));
+    expect(focusedButton()).toEqual(['A', 'toc-chevron']);
+    (document.activeElement as HTMLElement).click();
+    expect(document.querySelectorAll('#toc .toc-row')).toHaveLength(3);
+    expect(focusedButton()).toEqual(['A', 'toc-chevron']);
+
+    // The same text comes again after each render, with what was typed since.
+    button('toc', 2, 'toc-title').focus();
+    fromPreview('headingsExtracted', [{ level: 1, title: 'New', anchor: 'new' }, ...headings]);
+    expect(focusedButton()).toEqual(['D', 'toc-title']);
+    // A section without parts has nothing left to fold.
+    button('toc', 1, 'toc-chevron').focus();
+    fromPreview('headingsExtracted', [headings[0], headings[2]]);
+    expect(focusedButton()).toEqual(['A', 'toc-title']);
+
+    for (const id of ['tocFilter', 'open']) {
+      $(id).focus();
+      fromPreview('headingsExtracted', headings);
+      expect(document.activeElement).toBe($(id));
+    }
+    ($('open') as HTMLElement).blur();
+    fromPreview('headingsExtracted', headings);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('the focus stays on its button when a folder is expanded or collapsed', async () => {
+    await start('# A');
+    const read = held<unknown>();
+    backend.answers.workspace_children = (args) => (args.path === ''
+      ? [{ path: 'docs', name: 'docs', dir: true }, { path: 'more', name: 'more', dir: true }] : read.promise);
+    backend.answers.workspace_files = () => ({ folder: 43, entries: [] });
+    openFolderEvent({ name: 'notes', id: 43 });
+    await until(() => tree().length === 2);
+    await settle();
+    activate(button('fileTree', 1, 'toc-title'));
+    expect(focusedButton()).toEqual(['more', 'toc-title']);
+    read.resolve([file('more/b.md')]);
+    await until(() => tree().length === 3);
+    expect(focusedButton()).toEqual(['more', 'toc-title']);
+    activate(button('fileTree', 1, 'toc-chevron'));
+    expect(names()).toEqual(['docs', 'more']);
+    expect(focusedButton()).toEqual(['more', 'toc-chevron']);
+
+    // The reader went elsewhere while the folder was read.
+    button('fileTree', 0, 'toc-title').click();
+    $('fileFilter').focus();
+    await until(() => tree().length === 3);
+    expect(document.activeElement).toBe($('fileFilter'));
+    $('closeFolder').click();
+  });
+
   it('the folder tree reads folders on expand and opens files by relative path', async () => {
     await start('# A');
     const children: Record<string, unknown> = {
@@ -194,7 +263,7 @@ describe('sidebar trees', () => {
     await until(() => asked().includes('workspace_search'));
     await settle();
     (backend.events['workspace-search-batch'] as unknown as (event: { payload: unknown }) => void)(
-      { payload: { generation: 7, hits: [{ path: 'a.md', line: 5, text: 'Red headlamp' }] } });
+      { payload: { generation: 7, hits: [{ path: 'a.md', line: 5, text: 'Red headlamp', matches: 1 }] } });
     await until(() => document.querySelector('#searchResults mark') !== null);
     expect(document.querySelector('#searchResults mark')?.textContent).toBe('headlamp');
     expect(document.querySelector('#searchResults .search-text')?.textContent).toBe('Red headlamp');
@@ -211,7 +280,7 @@ describe('sidebar trees', () => {
     await start('# A');
     type Emit = (event: { payload: unknown }) => void;
     const batch = (generation: number, text: string) =>
-      (backend.events['workspace-search-batch'] as unknown as Emit)({ payload: { generation, hits: [{ path: 'a.md', line: 1, text }] } });
+      (backend.events['workspace-search-batch'] as unknown as Emit)({ payload: { generation, hits: [{ path: 'a.md', line: 1, text, matches: 1 }] } });
     const done = (generation: number, count: number) =>
       (backend.events['workspace-search-done'] as unknown as Emit)({ payload: { generation, count, truncated: false } });
     const texts = () => [...document.querySelectorAll('#searchResults .search-text')].map((hit) => hit.textContent);
@@ -281,7 +350,7 @@ describe('sidebar trees', () => {
     await until(() => asked().includes('workspace_search'));
     await settle();
     (backend.events['workspace-search-batch'] as unknown as (event: { payload: unknown }) => void)(
-      { payload: { generation: 61, hits: [{ path: 'a.md', line: 5, text: 'Red lamp' }] } });
+      { payload: { generation: 61, hits: [{ path: 'a.md', line: 5, text: 'Red lamp', matches: 1 }] } });
     await until(() => document.querySelector('.search-hit') !== null);
     // Typed since, and not looked for yet.
     ($('workspaceSearch') as HTMLInputElement).value = 'lamp post';
@@ -310,12 +379,13 @@ describe('sidebar trees', () => {
     backend.answers.workspace_search = () => ++generation;
     openFolderEvent({ name: 'notes', id: 42 });
     let truncated = false;
+    let matches = 1;
     const summaryOf = async (...paths: string[]) => {
       const before = generation;
       typeIn('workspaceSearch', `lamp ${before}`);
       await until(() => generation > before);
       await settle();
-      const hits = paths.map((path, i) => ({ path, line: i + 1, text: 'lamp' }));
+      const hits = paths.map((path, i) => ({ path, line: i + 1, text: 'lamp', matches }));
       const send = (name: string, payload: unknown) =>
         (backend.events[name] as unknown as (event: { payload: unknown }) => void)({ payload });
       send('workspace-search-batch', { generation, hits });
@@ -327,6 +397,11 @@ describe('sidebar trees', () => {
     expect(await summaryOf('a.md', 'b.md')).toBe('2 matches in 2 files');
     truncated = true;
     expect(await summaryOf('a.md', 'b.md')).toBe('2 matches in 2 files · Showing the first results');
+    truncated = false;
+    matches = 3;
+    expect(await summaryOf('a.md'), 'three on one line').toBe('3 matches in 1 file');
+    expect(document.querySelectorAll('#searchResults .search-hit')).toHaveLength(1);
+    expect(await summaryOf('a.md', 'b.md')).toBe('6 matches in 2 files');
     $('closeFolder').click();
   });
 

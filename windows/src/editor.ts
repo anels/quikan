@@ -17,11 +17,14 @@ type Format = (text: string, from: number, to: number) => Edit;
 
 export class Editor {
   private readonly view: EditorView;
+  private readonly wrapping = new Compartment();
+  private wordWrap = true;
   private readonly dark = new Compartment();
   private readonly access = new Compartment();
   private readonly searchHighlights = new Compartment();
   private highlightingPending = false;
   private muteScrollUntil = 0;
+  private placing = 0;
   private isDark = false;
   /** The pattern being searched for. */
   private query = '';
@@ -35,7 +38,7 @@ export class Editor {
       return true;
     };
     this.extensions = [
-      history(), drawSelection(), EditorState.phrases.of(editorPhrases()), markdown(), EditorView.lineWrapping,
+      history(), drawSelection(), EditorState.phrases.of(editorPhrases()), markdown(), this.wrapping.of(EditorView.lineWrapping),
       syntaxHighlighting(classHighlighter),
       this.dark.of(EditorView.darkTheme.of(false)),
       this.access.of(EditorState.readOnly.of(false)),
@@ -106,6 +109,8 @@ export class Editor {
     this.found = null;
     this.view.setState(EditorState.create({ doc: text, extensions: this.extensions }));
     this.setDark(this.isDark);
+    if (!this.wordWrap) this.setWordWrap(false);
+    this.view.scrollDOM.scrollLeft = 0;
     this.muteScrollUntil = performance.now() + 200;
     this.view.scrollDOM.scrollTop = 0;
   }
@@ -133,6 +138,11 @@ export class Editor {
     return this.view.state.readOnly;
   }
 
+  setWordWrap(enabled: boolean): void {
+    this.wordWrap = enabled;
+    this.view.dispatch({ effects: this.wrapping.reconfigure(enabled ? EditorView.lineWrapping : []) });
+  }
+
   setDark(isDark: boolean): void {
     this.isDark = isDark;
     this.view.dispatch({ effects: this.dark.reconfigure(EditorView.darkTheme.of(isDark)) });
@@ -140,28 +150,20 @@ export class Editor {
 
   /** `line` counts from 0; its fraction is how far into the line, over all the rows it wraps to. */
   scrollToLine(line: number): void {
-    const place = () => {
-      const index = Math.floor(line);
-      const number = Math.min(Math.max(index + 1, 1), this.view.state.doc.lines);
-      const { top, height } = this.view.lineBlockAt(this.view.state.doc.line(number).from);
-      return top + (number === index + 1 ? (line - index) * height : 0);
-    };
-    const go = (top: number) => {
+    const index = Math.floor(line);
+    const start = () => this.view.state.doc.line(Math.min(Math.max(index + 1, 1), this.view.state.doc.lines)).from;
+    const go = () => {
+      const { top, height } = this.view.lineBlockAt(start());
+      const isInside = index >= 0 && index < this.view.state.doc.lines;
       this.muteScrollUntil = performance.now() + 200;
-      this.view.scrollDOM.scrollTop = top;
+      this.view.scrollDOM.scrollTop = top + (isInside ? (line - index) * height : 0);
     };
-    go(place());
-    // The heights of lines not drawn yet are estimates: go again as they are measured.
-    const correct = (tries: number) => this.view.requestMeasure({
-      key: 'scrollToLine',
-      read: place,
-      write: (top) => {
-        if (Math.abs(this.view.scrollDOM.scrollTop - top) <= 1) return;
-        go(top);
-        if (tries > 1) correct(tries - 1);
-      },
-    });
-    correct(5);
+    go();
+    // The heights of lines not drawn yet are estimates. CodeMirror draws and measures the line on
+    // the next frame, and then its place is known. Its own scroll cannot go far into a tall line.
+    this.view.dispatch({ effects: EditorView.scrollIntoView(start(), { y: 'start' }) });
+    cancelAnimationFrame(this.placing);
+    this.placing = requestAnimationFrame(go);
   }
 
   /** Ticks or clears the task on `line`, counted from 0, if that still reads `text`. */

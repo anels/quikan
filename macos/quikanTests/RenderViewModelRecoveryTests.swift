@@ -201,7 +201,7 @@ final class RenderViewModelRecoveryTests: XCTestCase {
         XCTAssertTrue(before.contains(where: isSetTheme))
         XCTAssertTrue(before.contains(.setFontSize(16)))
         XCTAssertTrue(before.contains { if case .setFonts = $0 { true } else { false } })
-        XCTAssertTrue(before.contains(.setScrollSyncEnabled(false)))
+        XCTAssertTrue(before.contains(.setScrollSyncEnabled(false, tasksEditable: false)))
         XCTAssertTrue(before.contains(.setMathOptions(bracketDelimiters: false)))
         XCTAssertTrue(before.contains(.setFrontMatterShown(false)))
     }
@@ -234,7 +234,7 @@ final class RenderViewModelRecoveryTests: XCTestCase {
             (.setMathOptions(bracketDelimiters: true), "Quikan.setMathOptions({ bracketDelimiters: bracketDelimiters })", ["bracketDelimiters"]),
             (.setFrontMatterShown(true), "Quikan.setFrontMatterShown(shown)", ["shown"]),
             (.setBaseURL("quikan-local://localhost/"), "Quikan.setBaseURL(url)", ["url"]),
-            (.setScrollSyncEnabled(true), "Quikan.setScrollSyncEnabled(enabled)", ["enabled"]),
+            (.setScrollSyncEnabled(true, tasksEditable: true), "Quikan.setScrollSyncEnabled(enabled, false, tasksEditable)", ["enabled", "tasksEditable"]),
             (.syncFromEditor(line: 3, fraction: 0.5), "Quikan.syncFromEditor(line, fraction)", ["line", "fraction"]),
             (.search(query: "q", scroll: true), "Quikan.search(query, scroll, { highlightCurrent: scroll })", ["query", "scroll"]),
             (.searchNext, "Quikan.searchNext()", []),

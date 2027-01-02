@@ -6,6 +6,11 @@ final class SidebarViewModel: ObservableObject {
     /// Filled by the renderer's headingsExtracted message, which is the only
     /// source: the JS side owns the heading and anchor rules.
     @Published var tocItems: [TOCItem] = []
+
+    func outline(through level: Int) -> [TOCItem] {
+        guard (1...5).contains(level) else { return tocItems }
+        return tocItems.filter { $0.level <= level }
+    }
 }
 
 enum SidebarTab: CaseIterable {

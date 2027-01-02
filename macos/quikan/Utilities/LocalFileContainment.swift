@@ -16,15 +16,32 @@ enum LocalFileContainment {
 
     /// Resolves `rawPath` against `base`, trying it as given and then once
     /// percent-decoded (so a literal "%20" in a file name keeps working).
-    /// Returns the first candidate that is contained, in standardized but
-    /// unresolved form, or nil when none is.
+    /// Returns the first contained candidate that exists, else the first
+    /// contained one, in standardized but unresolved form, or nil when none is.
     static func containedFileURL(_ rawPath: String, relativeTo base: URL) -> URL? {
-        var candidates = [base.appendingPathComponent(rawPath).standardized]
-        if let decoded = rawPath.removingPercentEncoding, decoded != rawPath {
-            candidates.append(base.appendingPathComponent(decoded).standardized)
-        }
         let basePath = resolvedPath(of: base)
-        return candidates.first { isInside($0.resolvingSymlinksInPath().path, basePath: basePath) }
+        let contained = [rawPath, percentDecoded(rawPath)]
+            .map { base.appendingPathComponent($0).standardized }
+            .filter { isInside($0.resolvingSymlinksInPath().path, basePath: basePath) }
+        return contained.first { FileManager.default.fileExists(atPath: $0.path) } ?? contained.first
+    }
+
+    /// Decodes what is an escape and keeps any other "%", as the Windows host does:
+    /// the page sends "50% off" as "50%%20off". "%00" stays, because a path ends at a NUL.
+    static func percentDecoded(_ text: String) -> String {
+        var decoded: [UInt8] = []
+        var rest = Array(text.utf8)[...]
+        while let byte = rest.popFirst() {
+            let digits = String(decoding: rest.prefix(2), as: UTF8.self)
+            if byte == UInt8(ascii: "%"), digits.count == 2, digits.allSatisfy(\.isHexDigit),
+               let value = UInt8(digits, radix: 16), value != 0 {
+                decoded.append(value)
+                rest.removeFirst(2)
+            } else {
+                decoded.append(byte)
+            }
+        }
+        return String(decoding: decoded, as: UTF8.self)
     }
 
     private static func resolvedPath(of base: URL) -> String {

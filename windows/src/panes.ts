@@ -3,6 +3,7 @@
 import { Preview, type PreviewMessage } from './bridge';
 import { $ } from './dom';
 import { Editor } from './editor';
+import { settings } from './settings';
 
 interface PaneHandlers {
   onEdit: () => void;
@@ -17,4 +18,6 @@ export function connectPanes(next: PaneHandlers) {
 
 export const frame = $<HTMLIFrameElement>('preview');
 export const preview = new Preview(frame, (message) => handlers?.onPreviewMessage(message));
-export const editor = new Editor($('editor'), () => handlers?.onEdit(), (line, fraction) => preview.call('syncFromEditor', line, fraction));
+export const editor = new Editor($('editor'), () => handlers?.onEdit(), (line, fraction) => {
+  if (settings.syncScrolling) preview.call('syncFromEditor', line, fraction);
+});

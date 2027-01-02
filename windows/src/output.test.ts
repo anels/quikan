@@ -26,6 +26,18 @@ function exportHTML(content: string) {
 const savedHTML = () => backend.calls.find(({ command }) => command === 'save_html')?.args as { html: string; suggested: string };
 
 describe('export as HTML', () => {
+  it('exports the visible window theme without changing the global one', async () => {
+    const { chooseTheme } = await import('./appearance');
+    await start();
+    chooseTheme('nord');
+    exportHTML('<p>x</p>');
+    chooseTheme(null);
+    await until(() => asked().includes('save_html'));
+    expect(localStorage.getItem('theme')).toBeNull();
+    expect(savedHTML().html).toContain('html { color-scheme: dark; }');
+    expect(savedHTML().html).toContain('<body class="dark-theme">');
+  });
+
   it('saves the rendered content once per request', async () => {
     await start('# A');
     clickExportHTML();

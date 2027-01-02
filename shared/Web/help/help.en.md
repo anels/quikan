@@ -12,7 +12,7 @@ Changes to a file <mac>on a network drive</mac><!--win:on a network drive or in 
 
 After a jump within a note, use the toolbar arrows or <mac>**⌘[** and **⌘]**</mac><!--win:**Alt+←** and **Alt+→**--> to go back and forward.<mac></mac><!--win: You can also use the back button on your mouse.-->
 
-When you reopen a file, quikan returns to your last reading position. It remembers up to 200 files on <mac>this Mac</mac><!--win:this PC-->. A link to a heading opens at that heading instead.
+By default, quikan returns to your last reading position when you reopen a file. It remembers up to 200 files on <mac>this Mac</mac><!--win:this PC-->. A link to a heading opens at that heading instead.
 
 ## Open a folder
 
@@ -43,7 +43,7 @@ To fold a section in the preview, point at its heading and click the arrow on th
 
 ### Front matter
 
-A closed metadata block at the very start of a file stays in the source and disappears from the preview. To see it as a table above the text, turn on **Show front matter** in **Settings > Markdown**. Try this at the top of a new note.
+A closed metadata block at the very start of a file stays in the source and disappears from the preview. To see it as a table above the text, turn on **Show front matter** in **Settings > Markdown & Export**. Try this at the top of a new note.
 
 ```
 ---
@@ -198,7 +198,7 @@ $$
 t = \frac{300}{24} = 12.5\,\mathrm{s}
 $$
 
-For LaTeX delimiters, open **Settings > Markdown** and enable `\(` `\)` and `\[` `\]`. The default setting treats brackets as text. With the option on, write `\\(` for a literal opening delimiter.
+For LaTeX delimiters, open **Settings > Markdown & Export** and enable `\(` `\)` and `\[` `\]`. The default setting treats brackets as text. With the option on, write `\\(` for a literal opening delimiter.
 
 ## Mermaid diagrams
 
@@ -399,10 +399,18 @@ With auto-reload on, the preview refreshes when the file changes on disk. If you
 
 ## Reading and exporting
 
+In **Settings > General**, choose how to open documents. **Last used mode** remembers the last time you switched between reading and editing. New documents open in the editor.
+
+In **Reading**, adjust line height and paragraph spacing or wrap long lines in code blocks. These options affect the preview only. Limit the outline to the heading levels you need. Searching the outline still finds deeper headings.
+
+Turn off **Remember reading positions** to stop saving and restoring positions. **Clear Reading Positions…** removes saved positions and keeps your recent files.
+
+In **Editor**, pick a font, set a separate size, or wrap long lines without adding line breaks to the file. Turn off synchronized scrolling to keep the preview on one section while editing another.
+
 In **Settings > Appearance**, adjust <mac>**Maximum Page Width**</mac><!--win:**Page Width**--> or choose **Unlimited** for a wide table. Turn **Unlimited** off to restore your previous width.
 
-<mac>With a note open, choose **Adjust Beside Document** to try fonts and widths next to the page. These settings affect all documents. Choose **Revert Appearance** to undo the adjustments or **Done** to close the panel. A theme picked in the toolbar applies only to that window. Choose **Use Settings Theme** to follow your preferences again.</mac><!--win:These settings affect all documents. Choose **Revert Appearance** to undo what you changed there since you opened Settings.-->
+<mac>With a note open, choose **Adjust Beside Document** to try fonts and widths next to the page. These settings affect all documents. Choose **Revert Appearance** to undo the adjustments or **Done** to close the panel.</mac><!--win:These settings affect all documents. Choose **Revert Appearance** to undo what you changed there since you opened Settings.--> A theme picked in the toolbar or command palette applies only to that window. Choose **Use Settings Theme** to follow your preferences again.
 
-Press <mac>**⌘S**</mac><!--win:**Ctrl+S**--> to save the Markdown source. <mac>To share the rendered page, choose **File > Export** and select PDF (**⇧⌘P**) or HTML (**⇧⌘E**). Set the PDF page size in **Settings > Markdown**.</mac><!--win:To share the rendered page, press **Ctrl+Shift+P** for PDF or **Ctrl+Shift+E** for HTML. Then choose **Open** or **Show in Folder** to go to the new file. The PDF is on Letter or A4 paper, whichever your region uses.-->
+Press <mac>**⌘S**</mac><!--win:**Ctrl+S**--> to save the Markdown source. <mac>To share the rendered page, choose **File > Export** and select PDF (**⇧⌘P**) or HTML (**⇧⌘E**).</mac><!--win:To share the rendered page, press **Ctrl+Shift+P** for PDF or **Ctrl+Shift+E** for HTML. Then choose **Open** or **Show in Folder** to go to the new file.--> Set the PDF paper size in **Settings > Markdown & Export**.
 
-<mac>**Help > Check for Updates…** asks GitHub for the latest release. quikan leaves installation to you.</mac><!--win:When a file changed since you last read it, a line marks each new or edited block, and a small dash shows where text was removed. Press **F7** or **Shift+F7** to move between the changes. The marks stay until you leave the file. Once every change has been on screen, the file counts as read. Choose `Mark as Read` in the command palette to clear the marks at once. For this, quikan keeps up to 200 snapshots on this PC. Files over 2 MiB have no snapshot. Turn it off in **Settings > General** to delete them.-->
+<mac>**Help > Check for Updates…** asks GitHub for the latest release. quikan leaves installation to you.</mac><!--win:When a file changed since you last read it, a line marks each new or edited block, and a small dash shows where text was removed. Press **F7** or **Shift+F7** to move between the changes. The marks stay until you leave the file. Once every change has been on screen, the file counts as read. Choose `Mark as Read` in the command palette to clear the marks at once. For this, quikan keeps up to 200 snapshots on this PC. Files over 2 MiB have no snapshot. Turn change tracking off in **Settings > Reading** to delete them.-->

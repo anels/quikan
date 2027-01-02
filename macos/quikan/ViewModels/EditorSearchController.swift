@@ -45,8 +45,11 @@ final class EditorSearchController: ObservableObject {
     /// What `ranges` looks for, nil for an empty query. Find in Folder uses it
     /// too, so that it finds what the search in the document finds.
     nonisolated static func expression(for query: String) -> NSRegularExpression? {
+        // Each letter is a set, because outside a set "ss" also matches ß and "fi" its
+        // ligature, which the preview does not. A set of one letter loses that again, so
+        // a lone surrogate, which no text has, makes it two.
         let words = query.unicodeScalars.split { $0.properties.isWhitespace }
-            .map { NSRegularExpression.escapedPattern(for: String(String.UnicodeScalarView($0))) }
+            .map { $0.map { "[\\x{\(String($0.value, radix: 16))}\\x{d800}]" }.joined() }
         guard !words.isEmpty else { return nil }
         // Whitespace containing exactly one newline, or a run of whitespace with none
         let space = #"(?:[^\S\r\n]*(?:\r\n|\r|\n)[^\S\r\n]*|[^\S\r\n]+)"#

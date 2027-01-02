@@ -70,7 +70,15 @@ final class ExportViewModel: ObservableObject {
         webView.callAsyncJavaScript(
             """
             await window.Quikan.whenDrawn();
-            return window.QuikanParts?.exportPage?.() ?? null;
+            const page = window.QuikanParts?.exportPage?.();
+            if (!page) { return null; }
+            // How many headings stand before each [TOC] list.
+            const lists = document.querySelectorAll('#content > nav.quikan-toc:not([hidden])');
+            page.contentsAfter = Array.from(lists, list => page.headings.filter(heading => {
+                const place = window.QuikanParts.outlineHeading(heading.anchor);
+                return place && (place.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
+            }).length);
+            return page;
             """, in: nil, in: .page
         ) { result in
             self.isExporting = false
@@ -86,8 +94,8 @@ final class ExportViewModel: ObservableObject {
                 self.reportExportFailure()
                 return
             }
-            self.start(kind, webView: webView, sourceURL: sourceURL, renderer: renderer,
-                       headings: snapshotHeadings, isCurrent: isCurrent)
+            self.start(kind, webView: webView, sourceURL: sourceURL, renderer: renderer, headings: snapshotHeadings,
+                       contentsAfter: page["contentsAfter"] as? [Int] ?? [], isCurrent: isCurrent)
         }
     }
 
@@ -107,11 +115,12 @@ final class ExportViewModel: ObservableObject {
 
     private func start(
         _ kind: ExportKind, webView: WKWebView, sourceURL: URL?, renderer: RenderViewModel,
-        headings: [TOCItem], isCurrent: @escaping () -> Bool
+        headings: [TOCItem], contentsAfter: [Int], isCurrent: @escaping () -> Bool
     ) {
         switch kind {
         case .pdf:
-            exportToPDF(webView: webView, sourceURL: sourceURL, renderer: renderer, headings: headings, isCurrent: isCurrent)
+            exportToPDF(webView: webView, sourceURL: sourceURL, renderer: renderer, headings: headings,
+                        contentsAfter: contentsAfter, isCurrent: isCurrent)
         case .html:
             exportToHTML(webView: webView, sourceURL: sourceURL, renderer: renderer, isCurrent: isCurrent)
         case .print:
@@ -156,7 +165,10 @@ final class ExportViewModel: ObservableObject {
         }
     }
 
-    private func exportToPDF(webView: WKWebView, sourceURL: URL?, renderer: RenderViewModel, headings: [TOCItem], isCurrent: @escaping () -> Bool) {
+    private func exportToPDF(
+        webView: WKWebView, sourceURL: URL?, renderer: RenderViewModel,
+        headings: [TOCItem], contentsAfter: [Int], isCurrent: @escaping () -> Bool
+    ) {
         let paper = NSPopUpButton()
         paper.addItems(withTitles: PDFPageSize.allCases.map(\.displayName))
         paper.selectItem(withTitle: renderer.pdfPageSize.displayName)
@@ -177,7 +189,7 @@ final class ExportViewModel: ObservableObject {
                     guard success else { self.reportExportFailure(); return }
                     guard isCurrent() else { self.reportExportChanged(); return }
                     let outlined = await Task.detached(priority: .userInitiated) {
-                        PDFOutlineWriter.write(headings, to: staged)
+                        PDFOutlineWriter.write(headings, contentsAfter: contentsAfter, to: staged)
                     }.value
                     guard isCurrent() else { self.reportExportChanged(); return }
                     do {

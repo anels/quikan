@@ -77,7 +77,7 @@ final class OpenDocumentStore {
         let target = Self.key(for: url)
         let entries = loadEntries()
         let remaining = entries.filter { Self.key(of: $0) != target }
-        guard remaining.contains(where: { $0.url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }) else {
+        guard remaining.contains(where: { $0.url.map(Self.canReopen) ?? false }) else {
             keptAfterCloseKey = target
             return
         }
@@ -115,11 +115,19 @@ final class OpenDocumentStore {
     }
 
     /// Returns the files to restore at launch. Yields a value once per launch,
-    /// then empty. Files that no longer exist are left out.
+    /// then empty. Files that no longer exist or are in the Trash are left out,
+    /// and stay in the list for when they are back.
     func claimLaunchURLs() -> [URL] {
         guard !didClaimLaunchURLs else { return [] }
         didClaimLaunchURLs = true
-        return loadEntries().compactMap(\.url).filter { FileManager.default.fileExists(atPath: $0.path) }
+        return loadEntries().compactMap(\.url).filter(Self.canReopen)
+    }
+
+    /// A bookmark follows its file into the Trash: `.Trash` in the home and iCloud
+    /// Drive folders, `.Trashes` at the top of other volumes.
+    private static func canReopen(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
+            && !url.pathComponents.contains { $0 == ".Trash" || $0 == ".Trashes" }
     }
 
     /// For when files are not reopened: without it, the files of every session

@@ -5,6 +5,7 @@ import { $ } from './dom';
 import type { Doc } from './ipc';
 import { editor, preview } from './panes';
 import { readingPositionFor, usablePlace, type RestorablePosition, type SavedPosition } from './readingposition';
+import { settings } from './settings';
 import { documentRevision, getDoc, isHelp, readingHash } from './session';
 
 export type Direction = 'back' | 'forward';
@@ -32,7 +33,7 @@ function current(place: SavedPosition | null): Visit | null {
   const hash = readingHash(editor.text);
   const capture = ++captures;
   // Until the page answers, and if it never does, the last place it reported counts.
-  const saved = !place && doc.path ? readingPositionFor(doc, hash) : null;
+  const saved = !place && doc.path && settings.rememberReadingPosition ? readingPositionFor(doc, hash) : null;
   const last = saved && usablePlace(saved);
   if (!place && preview.isReady && !$('preview').hidden) preview.call('capturePlace', capture, documentRevision());
   return { id: doc.id, path: doc.path ?? null, help: isHelp(doc), hash, place: place ?? last ?? TOP, capture };

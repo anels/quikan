@@ -70,12 +70,37 @@ struct DiskSnapshot {
     /// Prepare the content first and claim the new name without replacing a file.
     static func writeNew(_ data: Data, to target: URL) throws {
         let staging = target.deletingLastPathComponent().appendingPathComponent(".quikan-" + UUID().uuidString)
-        try data.write(to: staging, options: .withoutOverwriting)
+        // First, because a write that fails on a full volume leaves a part.
         defer { try? FileManager.default.removeItem(at: staging) }
-        if renamex_np(staging.path, target.path, UInt32(RENAME_EXCL)) != 0 {
-            if errno == EEXIST { throw SaveVersionChanged() }
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        try data.write(to: staging, options: .withoutOverwriting)
+        guard renamex_np(staging.path, target.path, UInt32(RENAME_EXCL)) != 0 else { return }
+        guard errno == ENOTSUP else { throw newNameError() }
+        // A full volume may not have room for both.
+        try? FileManager.default.removeItem(at: staging)
+        try createNew(data, at: target)
+    }
+
+    /// For volumes without an exclusive rename, such as ExFAT and FAT.
+    private static func createNew(_ data: Data, at target: URL) throws {
+        let descriptor = open(target.path, O_WRONLY | O_CREAT | O_EXCL, 0o666)
+        guard descriptor >= 0 else { throw newNameError() }
+        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        do {
+            try file.write(contentsOf: data)
+        } catch {
+            // Only the partial file made here: another program may have put its own in place.
+            var (made, present) = (stat(), stat())
+            if fstat(descriptor, &made) == 0, lstat(target.path, &present) == 0,
+               made.st_dev == present.st_dev, made.st_ino == present.st_ino {
+                unlink(target.path)
+            }
+            throw error
         }
+        try file.close()
+    }
+
+    private static func newNameError() -> Error {
+        errno == EEXIST ? SaveVersionChanged() : POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
 
     /// Reads a file and its text, without the byte order mark.

@@ -2,6 +2,7 @@ import shared from './shared-strings.json';
 
 const ownStrings = {
   save: ['Save', '保存', '保存', 'Guardar', 'Speichern', '저장', '儲存'],
+  resetGeneral: ['Reset Open Mode and Auto-Reload', '重置打开模式和自动重新载入', '開くモードと自動再読み込みをリセット', 'Restablecer modo de apertura y recarga automática', 'Öffnungsmodus und automatisches Neuladen zurücksetzen', '열기 모드 및 자동 새로고침 초기화', '重置開啟模式和自動重新載入'],
   saveAs: ['Save As…', '另存为…', '別名で保存…', 'Guardar como…', 'Speichern unter…', '다른 이름으로 저장…', '另存為…'],
   untitled: ['Untitled', '未命名', '名称未設定', 'Sin título', 'Unbenannt', '제목 없음', '未命名'],
   copyName: ['{0} copy', '{0} 副本', '{0} のコピー', 'copia de {0}', '{0} Kopie', '{0} 사본', '{0} 副本'],

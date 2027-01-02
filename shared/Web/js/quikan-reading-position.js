@@ -7,6 +7,7 @@
 
     const SAVE_DELAY = 250;
     let saveTimer = null;
+    let cleared = false;
 
     // The nth of the only anchor of a reader in the front matter above the text. No block has as
     // many nodes. Its ratio is how much of the way to the text the reader has gone.
@@ -39,20 +40,29 @@
         // The handler is checked first so a page without a host skips the layout reads.
         const handler = hostHandler('readingPositionSaved');
         if (!handler) { return; }
-        const position = readingPlace();
-        // Remember the top block without persisting its text. Its index can
-        // change after an edit or a change of math delimiters.
-        const first = position.anchors[0];
-        if (first?.key) { first.signature = P.digest(first.key); }
-        handler.postMessage(position);
+        handler.postMessage(readingPlace());
     }
 
     // Where the reader is now, in the form restoreReadingPosition takes.
     function readingPlace() {
-        return { anchors: visibleAnchors(), ratio: pageRatio() };
+        const anchors = visibleAnchors();
+        // Remember the top block without persisting its text. Its index can
+        // change after an edit or a change of math delimiters.
+        if (anchors[0]?.key) { anchors[0].signature = P.digest(anchors[0].key); }
+        return { anchors: anchors, ratio: pageRatio() };
+    }
+
+    // A document switch can also capture a place, even when no timer is pending.
+    function cancelReadingSave() {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        cleared = true;
     }
 
     function scheduleSave() {
+        // Restoring a layout anchor is not a new reading position. Reader input ends the mute.
+        if (cleared && P.scrollSyncMuted()) { return; }
+        cleared = false;
         if (saveTimer !== null) { clearTimeout(saveTimer); }
         saveTimer = setTimeout(save, SAVE_DELAY);
     }
@@ -158,11 +168,13 @@
     function takeOutgoingReadingPlace(capture) {
         clearTimeout(saveTimer);
         saveTimer = null;
-        return capture ? leavingPlace() : null;
+        const place = capture && !cleared ? leavingPlace() : null;
+        cleared = false;
+        return place;
     }
 
     Object.assign(P, {
-        leavingPlace, reportJump, restoreReadingPosition, returnToPlace, takeOutgoingReadingPlace
+        cancelReadingSave, leavingPlace, reportJump, restoreReadingPosition, returnToPlace, takeOutgoingReadingPlace
     });
 
 })();

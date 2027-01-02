@@ -3,12 +3,14 @@ import { $ } from './dom';
 import { connectSections, findInDocument, forgetMatch } from './findbar';
 import { t } from './i18n';
 import { showPreview } from './layout';
+import { settings } from './settings';
 import { updateSidebar } from './sidebar';
 import { preview } from './panes';
 import { buildTocTree, filterHeadings, flattenToc, type TocNode } from './toc';
-import { treeRow } from './treerow';
+import { replaceRows, treeRow } from './treerow';
 
 let headings: Heading[] = [];
+let outline: Heading[] = [];
 let currentAnchor = '';
 /** The section of the find bar's match, which goes before the section being read. */
 let searchAnchor = '';
@@ -42,22 +44,30 @@ export function clearHeadings() {
 
 export function showHeadings(next: Heading[]) {
   headings = next;
-  updateSidebar(headings.length > 0);
   currentAnchor = '';
   const anchors = new Set(headings.map((heading) => heading.anchor));
   for (const anchor of [...tocCollapsed]) if (!anchors.has(anchor)) tocCollapsed.delete(anchor);
+  applyOutlineLevel();
+}
+
+export function applyOutlineLevel() {
+  const level = settings.outlineMaxLevel;
+  outline = headings.filter((heading) => heading.level <= level);
+  updateSidebar(headings.length > 0);
   tocFilter.hidden = headings.length === 0;
   renderToc();
 }
 
 function renderToc() {
   titles.clear();
-  const listed = filterHeadings(headings, tocFilter.value);
+  // The depth preference limits browsing, never a search for a specific heading.
+  const searching = !!tocFilter.value.trim();
+  const listed = searching ? filterHeadings(headings, tocFilter.value) : outline;
   const tree = buildTocTree(listed);
   $('tocEmpty').hidden = listed.length > 0;
-  $('tocEmpty').textContent = t(headings.length > 0 ? 'searchEmpty' : 'noHeadings');
-  $('tocFind').hidden = listed.length > 0 || headings.length === 0;
-  $('toc').replaceChildren(...flattenToc(tree, collapsed()).map(tocRow));
+  $('tocEmpty').textContent = t(searching && headings.length > 0 ? 'searchEmpty' : 'noHeadings');
+  $('tocFind').hidden = listed.length > 0 || !searching || headings.length === 0;
+  replaceRows($('toc'), flattenToc(tree, collapsed()).map(tocRow));
 }
 
 function jumpTo(anchor: string) {
@@ -67,7 +77,7 @@ function jumpTo(anchor: string) {
 
 /** Goes to the document's nth heading, from 1, while the outline is on screen. Returns whether it did. */
 export function jumpToHeading(nth: number): boolean {
-  const heading = headings[nth - 1];
+  const heading = outline[nth - 1];
   if (!heading || $('outlinePane').hidden || document.body.classList.contains('no-sidebar')) return false;
   jumpTo(heading.anchor);
   return true;
@@ -83,6 +93,7 @@ function tocRow(node: TocNode): HTMLElement {
     },
   };
   const { row, title: button } = treeRow({
+    key: anchor,
     depth: node.depth,
     title,
     tooltip: title,

@@ -72,6 +72,126 @@ final class RenderViewModelTests: XCTestCase {
         XCTAssertFalse(bridge.commands.contains(.scrollToAnchor("another-heading")))
     }
 
+    func testReadingStyleChangesAcrossWindowsAndReplaysBeforeContent() async throws {
+        let (one, first) = makeRecordingSUT()
+        let (two, second) = makeRecordingSUT()
+        for model in [one, two] {
+            model.renderMarkdown("document")
+            model.rendererDidLoad()
+        }
+        let initial = ReadingStyle(lineHeight: 1.6, paragraphSpacing: .normal, wrapCodeBlocks: false)
+        XCTAssertTrue(first.commands.contains(.setReadingStyle(initial)))
+        defaults.set(1.8, forKey: "readingLineHeight")
+        defaults.set("compact", forKey: "paragraphSpacing")
+        defaults.set(true, forKey: "wrapCodeBlocks")
+        NotificationCenter.default.post(name: .readingStyleChanged, object: nil)
+        let style = ReadingStyle(lineHeight: 1.8, paragraphSpacing: .compact, wrapCodeBlocks: true)
+        try await waitUntil { first.commands.last == .setReadingStyle(style) && second.commands.last == .setReadingStyle(style) }
+        XCTAssertEqual(first.drawnContent, ["document"])
+        first.clear()
+        one.rendererDidLoad()
+        let index = try XCTUnwrap(first.commands.firstIndex(of: .setReadingStyle(style)))
+        XCTAssertLessThan(index, try XCTUnwrap(first.commands.firstIndex(of: .setContent(markdown: "document"))))
+        let script = try XCTUnwrap(first.commands[index].scriptCall)
+        XCTAssertEqual(script.name, "setReadingStyle")
+        let payload = try XCTUnwrap(script.arguments["style"] as? [String: Any])
+        XCTAssertEqual(payload["lineHeight"] as? Double, 1.8)
+        XCTAssertEqual(payload["paragraphSpacing"] as? String, "compact")
+        XCTAssertEqual(payload["wrapCodeBlocks"] as? Bool, true)
+    }
+
+    func testDisabledSyncKeepsTaskEditingAndStopsBothDirections() async throws {
+        let (model, bridge) = makeRecordingSUT()
+        model.setScrollSync(enabled: true)
+        model.rendererDidLoad()
+        defaults.set(false, forKey: "syncScrolling")
+        NotificationCenter.default.post(name: .syncScrollingChanged, object: nil)
+        let disabled = RendererCommand.setScrollSyncEnabled(false, tasksEditable: true)
+        try await waitUntil { bridge.commands.last == disabled }
+        bridge.clear()
+        model.onPreviewScroll = { _ in XCTFail("editor followed the preview") }
+        model.handlePreviewScroll(line: 5)
+        model.syncPreview(toEditorLine: 2, fraction: 0.5)
+        XCTAssertTrue(bridge.commands.isEmpty)
+        model.rendererDidLoad()
+        XCTAssertTrue(bridge.commands.contains(disabled))
+        model.setScrollSync(enabled: false)
+        XCTAssertEqual(bridge.commands.last, .setScrollSyncEnabled(false, tasksEditable: false))
+    }
+
+    func testDisabledHistoryPreservesSavedPlacesAndExplicitJumps() throws {
+        let url = URL(fileURLWithPath: "/one.md")
+        let revision = ReadingPosition.revision(of: "one")
+        let place = try position()
+        let history = ReadingHistory(settings: defaults)
+        history.setDocument(url)
+        _ = history.didRender(revision: revision)
+        history.save(place, revision: revision)
+        defaults.set(false, forKey: ReadingHistory.rememberKey)
+        history.pageReloaded()
+        XCTAssertNil(history.didRender(revision: revision))
+        history.save(try position(0.8), revision: revision)
+        let (model, bridge) = makeRecordingSUT()
+        model.showDocument("one", at: URL(string: "file:///one.md#title"))
+        model.rendererDidLoad()
+        ReadingHistory.cancelPendingSaves(in: defaults)
+        model.noteRenderSucceeded(revision: revision)
+        XCTAssertEqual(bridge.commands.last, .scrollToAnchor("title"))
+        model.recordJump(from: place)
+        XCTAssertTrue(model.canGoBack)
+        defaults.set(true, forKey: ReadingHistory.rememberKey)
+        history.pageReloaded()
+        XCTAssertEqual(history.didRender(revision: revision), .restoreReadingPosition(place, trusted: true))
+    }
+
+    func testClearPositionsRejectsQueuedReportsAcrossWindowsAndPreservesBack() throws {
+        let (one, first) = makeRecordingSUT()
+        let (two, second) = makeRecordingSUT()
+        let place = try position()
+        for model in [one, two] {
+            model.showDocument("text", at: URL(fileURLWithPath: "/one.md"))
+            model.rendererDidLoad()
+            model.noteRenderSucceeded(revision: ReadingPosition.revision(of: "text"))
+            model.saveReadingPosition(place)
+            model.recordJump(from: place)
+        }
+        XCTAssertNotNil(defaults.array(forKey: "readingPositions"))
+        defaults.set(["keep"], forKey: "recentDocuments")
+        first.onCancel = { [weak one] finish in one?.saveReadingPosition(place); finish() }
+        second.onCancel = { [weak two] finish in two?.saveReadingPosition(place); finish() }
+        ReadingHistory.clear(in: defaults)
+        XCTAssertNil(defaults.array(forKey: "readingPositions"))
+        XCTAssertEqual(defaults.stringArray(forKey: "recentDocuments"), ["keep"])
+        XCTAssertTrue(one.canGoBack && two.canGoBack)
+        one.saveReadingPosition(place)
+        XCTAssertEqual(defaults.array(forKey: "readingPositions")?.count, 1)
+    }
+
+    func testClearDiscardsLateCaptureAndWaitsForTheLatestCancellation() throws {
+        let (model, bridge) = makeRecordingSUT()
+        let place = try position()
+        var capture: (@MainActor (ReadingPosition) -> Void)?
+        var pending: [@MainActor () -> Void] = []
+        bridge.onReplace = { capture = $0 }
+        bridge.onCancel = { pending.append($0) }
+        model.showDocument("one", at: URL(fileURLWithPath: "/one.md"))
+        model.rendererDidLoad()
+        model.noteRenderSucceeded(revision: ReadingPosition.revision(of: "one"))
+        model.startDocument("two", at: URL(fileURLWithPath: "/two.md"))
+        model.noteRenderSucceeded(revision: ReadingPosition.revision(of: "two"))
+        ReadingHistory.clear(in: defaults)
+        ReadingHistory.clear(in: defaults)
+        try XCTUnwrap(capture)(place)
+        XCTAssertNil(defaults.array(forKey: "readingPositions"))
+        XCTAssertEqual(pending.count, 2)
+        try XCTUnwrap(pending.first)()
+        model.saveReadingPosition(place)
+        XCTAssertNil(defaults.array(forKey: "readingPositions"))
+        try XCTUnwrap(pending.last)()
+        model.saveReadingPosition(place)
+        XCTAssertEqual(defaults.array(forKey: "readingPositions")?.count, 1)
+    }
+
     func testPageWidthIsAppliedBeforeFirstRender() throws {
         let bridge = RecordingRendererBridge()
         sut.bridge = bridge
@@ -655,6 +775,24 @@ final class RenderViewModelTests: XCTestCase {
         XCTAssertNil(history.didRender(revision: ReadingPosition.revision(of: "same")))
     }
 
+    /// The page sends a digest of the block. Anything else could be the text itself.
+    func testReadingPositionKeepsOnlyADigestAsTheSignature() throws {
+        func stored(_ signature: Any?) throws -> Any? {
+            var anchor: [String: Any] = ["at": 2, "nth": 0, "ratio": 0.5]
+            anchor["signature"] = signature
+            let position = try XCTUnwrap(ReadingPosition(["ratio": 0.4, "anchors": [anchor]]))
+            XCTAssertEqual(position.anchors.count, 1)
+            let payload = try XCTUnwrap(position.payload["anchors"] as? [[String: Any]])
+            return payload[0]["signature"]
+        }
+        XCTAssertEqual(try stored("1z141z3.0.12345") as? String, "1z141z3.0.12345")
+        XCTAssertNil(try stored(nil))
+        for bad: Any in ["A paragraph of text.", "1z141z3.0.12345\n", "a.b.c", "a.b.1.2", "", 7,
+                         "a.b." + String(repeating: "1", count: 500)] {
+            XCTAssertNil(try stored(bad), "\(bad)")
+        }
+    }
+
     private func makeRecordingSUT() -> (RenderViewModel, RecordingRendererBridge) {
         let viewModel = RenderViewModel(
             settings: defaults, systemIsDark: false,
@@ -674,7 +812,7 @@ final class RenderViewModelTests: XCTestCase {
 
         viewModel.rendererDidLoad()
 
-        XCTAssertTrue(bridge.contains { $0 == .setScrollSyncEnabled(true) })
+        XCTAssertTrue(bridge.contains { $0 == .setScrollSyncEnabled(true, tasksEditable: true) })
     }
 
     func test_rendererDidLoad_sendsTheRendererStringsInTheUILanguage() {
