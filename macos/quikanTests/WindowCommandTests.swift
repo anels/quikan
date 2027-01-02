@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import WebKit
 import XCTest
@@ -156,11 +157,23 @@ final class WindowCommandTests: XCTestCase {
         let session = try XCTUnwrap(DocumentSession.session(showing: XCTUnwrap(url)))
         front.makeFirstResponder(view)
         view.setSelectedRange(NSRange(location: 10, length: 6))
+        var reported: [SearchStatus?] = []
+        let watching = session.renderer.search.$status.sink { reported.append($0) }
+        defer { watching.cancel() }
         choose("Find and Replace…")
         try await waitUntil { session.editorSearch.status?.current == 2 && self.searchFields(in: front) >= 2 }
         XCTAssertEqual(session.search.text, "Tripod")
         try await waitUntil { session.renderer.search.status?.total == 3 }
         let web = try XCTUnwrap(session.renderer.webView)
+        if session.renderer.search.status?.total != 3 {
+            // Times out on macOS 15 only, and the reason is not known yet.
+            let page = try await web.evaluateJavaScript("""
+                JSON.stringify([document.querySelectorAll('mark').length, document.getElementById('content').textContent,
+                    document.visibilityState, Quikan.search('Tripod', false)])
+                """)
+            let search = session.renderer.search
+            XCTFail("reported \(reported), query \(search.query), pending \(search.pendingQuery ?? "none"), page \(page)")
+        }
         let marked = try await web.evaluateJavaScript("document.querySelectorAll('mark.quikan-search-current').length")
         XCTAssertEqual(marked as? Int, 0, "a passive preview must not select a different occurrence")
         session.editorSearch.replaceCurrent(with: "Camera")
