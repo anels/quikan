@@ -22,6 +22,9 @@ final class DocumentViewModel: ObservableObject {
     @Published private(set) var externalChange: ExternalChange?
     var externalChangePending: Bool { externalChange != nil }
 
+    /// Counts the reloads the reader asked for, which load the pictures again even when the text is the same.
+    @Published private(set) var forcedReloads = 0
+
     /// Pre-fills the save panel on first save (for duplicated documents).
     var suggestedFileName: String?
     private var disk = DiskSnapshot()
@@ -89,8 +92,22 @@ final class DocumentViewModel: ObservableObject {
     }
 
     var unchangedTarget: URL? {
-        guard let target = disk.target, target.resolvingSymlinksInPath() == target else { return nil }
-        return target
+        guard let target = disk.target else { return nil }
+        let current = target.resolvingSymlinksInPath()
+        return current == target || Self.isRespelled(target, as: current) ? current : nil
+    }
+
+    /// After a rename by letter case alone, of the file or a folder above it,
+    /// the old path still leads to the file where the volume ignores case. The
+    /// document takes the new spelling, as no link leads anywhere else.
+    private func followCaseRename() {
+        guard let url = fileURL, let target = disk.target else { return }
+        let current = DiskSnapshot.resolvedTarget(for: url)
+        guard current != target, Self.isRespelled(target, as: current) else { return }
+        disk.target = current
+        if overwriteVersion?.target == target { overwriteVersion?.target = current }
+        let respelled = Self.spelledAsOnDisk(url)
+        if respelled != url { follow(from: url, to: respelled) }
     }
 
     private weak var registeredWindow: NSWindow?
@@ -219,6 +236,7 @@ final class DocumentViewModel: ObservableObject {
     /// Keep permits a content overwrite, never a change of save destination.
     func keepEditsOverExternalChange() {
         if externalChange == .target { externalChange = nil; return }
+        followCaseRename()
         guard externalChange == .contents, let url = fileURL, let target = disk.target,
               DiskSnapshot.resolvedTarget(for: url) == target, let offered = overwriteVersion,
               offered.target == target else { return }
@@ -240,6 +258,7 @@ final class DocumentViewModel: ObservableObject {
     }
 
     func reload(force: Bool = false) {
+        followCaseRename()
         guard let url = fileURL else { return }
         // A watcher read can clear a transient read error, but the user must see where edits went.
         let updateAlert = force || !isRecoveryNotice
@@ -252,6 +271,7 @@ final class DocumentViewModel: ObservableObject {
             }
             let (snapshot, contents) = try DiskSnapshot.read(target)
             if updateAlert && errorMessage != nil { errorMessage = nil }
+            if force { forcedReloads += 1 }
             // A directory change or the editor's own write-back can deliver a
             // read identical to the current contents; assigning text again
             // re-renders the whole document, a visible stall on long files.
@@ -309,6 +329,7 @@ final class DocumentViewModel: ObservableObject {
 
     @discardableResult
     func save() -> SaveOutcome {
+        followCaseRename()
         guard let url = fileURL else {
             return saveAs()
         }
@@ -639,6 +660,7 @@ extension DocumentViewModel {
     /// Nothing happens when the location is unchanged. A file already at the
     /// destination is an error, not an overwrite.
     func relocate(to newURL: URL) throws {
+        followCaseRename()
         guard let oldURL = fileURL else { return }
         let newURL = newURL.standardizedFileURL
         guard newURL != oldURL.standardizedFileURL else { return }
@@ -679,6 +701,10 @@ extension DocumentViewModel {
             // Keep still has to compare the exact bytes offered before the move.
             if overwriteVersion?.target == currentTarget { overwriteVersion?.target = target }
         }
+        follow(from: oldURL, to: newURL)
+    }
+
+    private func follow(from oldURL: URL, to newURL: URL) {
         fileURL = newURL
         fileWatcher.start(url: newURL)
         fileDidChange()
@@ -698,6 +724,28 @@ extension DocumentViewModel {
             let right = try? URL(fileURLWithPath: rhs.path).resourceValues(forKeys: key).fileResourceIdentifier
         else { return false }
         return left.isEqual(right)
+    }
+
+    /// Both paths are looked up now, so a file that another program replaced
+    /// still counts. Where letter case matters they lead to two files.
+    private nonisolated static func isRespelled(_ old: URL, as new: URL) -> Bool {
+        old.path.caseInsensitiveCompare(new.path) == .orderedSame && isSameFile(old, new)
+    }
+
+    /// `url` with its last names in the letter case they have on disk. What comes
+    /// before a link to a folder stays as the user opened it, and so does the fragment.
+    private nonisolated static func spelledAsOnDisk(_ url: URL) -> URL {
+        // A new URL, because a URL keeps the values it has read. A link itself is not followed.
+        let values = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.canonicalPathKey])
+        guard let onDisk = values?.canonicalPath else { return url }
+        var names = url.pathComponents
+        for (index, name) in zip(names.indices.reversed(), URL(fileURLWithPath: onDisk).pathComponents.reversed()) {
+            guard names[index].caseInsensitiveCompare(name) == .orderedSame else { break }
+            names[index] = name
+        }
+        var parts = URLComponents(url: url, resolvingAgainstBaseURL: true)
+        parts?.path = NSString.path(withComponents: names)
+        return parts?.url ?? url
     }
 
     func renameFile() {

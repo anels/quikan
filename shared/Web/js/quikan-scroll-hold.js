@@ -148,6 +148,18 @@
         return false;
     }
 
+    // Runs a change of fonts or widths and keeps the block being read in place. The part of a
+    // long block that is above the view grows with it.
+    function keepPlaceThrough(change) {
+        finishSettle();
+        const anchors = captureAnchors();
+        const height = function () { return anchors[0].node.getBoundingClientRect().height; };
+        const before = anchors.length > 0 && anchors[0].offset < 0 ? height() : 0;
+        change();
+        if (before > 0) { anchors[0].offset *= height() / before; }
+        restoreAnchors(anchors);
+    }
+
     // Whether each <details> had the open attribute when it was rendered.
     const renderedOpen = new WeakMap();
 
@@ -316,10 +328,12 @@
         }
     }
 
-    // The document's element with this id. Looked up inside #content: a heading "## Content"
-    // or "## Theme CSS" would otherwise find the page's own element.
+    // The document's element with this id, or else its <a> with this name. Looked up inside
+    // #content: a heading "## Content" or "## Theme CSS" would otherwise find the page's own element.
     function contentElementById(id) {
-        return document.getElementById('content').querySelector('[id="' + CSS.escape(id) + '"]');
+        const content = document.getElementById('content');
+        const value = '"' + CSS.escape(id) + '"';
+        return content.querySelector('[id=' + value + ']') || content.querySelector('a[name=' + value + ']');
     }
 
     // A place inside a closed <details> or a folded section has none on the page.
@@ -328,7 +342,7 @@
         closedDetailsAround(el).forEach(function (details) { details.open = true; });
     }
 
-    // The element an in-page link goes to, as WebKit resolves it: the id as written, then
+    // The element an in-page link goes to, as WebKit resolves it: the id or name as written, then
     // percent-decoded; "#" and "#top" go to the top of the page. Null if nothing matches.
     function fragmentTarget(fragment) {
         let el = fragment ? contentElementById(fragment) : null;
@@ -357,6 +371,7 @@
         finishSettle,
         fragmentTarget,
         holdReadingPosition,
+        keepPlaceThrough,
         keepDetailsState,
         muteScrollSync,
         navigateTo,

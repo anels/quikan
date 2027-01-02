@@ -42,7 +42,7 @@ let changedWhileOpening = false;
 let savingAs: { reload: boolean } | null = null;
 let reloading: Promise<void> | null = null;
 let reloadAgain = false;
-// The reader asked: pictures may have changed as well.
+// The reader asked: pictures may have changed as well, and a link may lead to another file.
 let freshMedia = false;
 
 export const isDirty = () => dirty;
@@ -668,6 +668,8 @@ async function readUntilCurrent() {
     await readAgain();
     // A change reported meanwhile is read too, but never over unsaved text.
   } while (reloadAgain && !dirty);
+  // What the reader asked for ends here, done or not: the next reload may be an automatic one.
+  freshMedia = false;
   reloading = null;
 }
 

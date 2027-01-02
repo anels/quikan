@@ -156,7 +156,7 @@ pub(crate) async fn reload(
     wait_for_file_io(&state);
     let start = lock_session(&state).reload_start(id, fresh);
     match start {
-        Some((path, since)) => load(&app, path, None, Read::Reload(since)),
+        Some((path, read)) => load(&app, path, None, read),
         None => Ok(None),
     }
 }
@@ -450,6 +450,7 @@ pub(crate) async fn follow_link(app: AppHandle, href: String) -> Followed {
         LinkAction::Reveal(path) => {
             let _ = app.opener().reveal_item_in_dir(path);
         }
+        LinkAction::Missing => return Followed::Missing,
         LinkAction::Ignore => {}
     }
     Followed::Elsewhere

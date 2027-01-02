@@ -246,6 +246,83 @@ module.exports = async function () {
     assert.deepStrictEqual(isOpen(), [true, true]);
   });
 
+  await test('a link to a named anchor goes where one to an id does', async () => {
+    for (const anchor of ['<a id="café"></a>', '<a name="café"></a>']) {
+      const { w } = await freshPage();
+      await render(w, ['[go](#caf%C3%A9)', '## Section', paragraphs(10), anchor, paragraphs(5), '<details><summary>S</summary>', anchor.replace('café', 'inside'), '</details>', '[in](#inside)', paragraphs(20)].join('\n\n'));
+      fakeLayout(w);
+      const click = selector => w.document.querySelector(selector).dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      const fold = () => { click('.quikan-fold-button'); assert.ok(w.document.querySelector('.quikan-folded')); w.eval('window.scrollTo(0, 0)'); };
+      const arrives = async (y, label) => {
+        await settlesAt(() => w.scrollY, y, `${anchor} ${label}`, 150);
+        assert.strictEqual(w.document.querySelector('.quikan-folded'), null, `${anchor} ${label}: still folded`);
+      };
+      w.Quikan.scrollToAnchor('café', true);
+      await arrives(1200, 'from another document');
+      assert.strictEqual(w.__cap.jumped.length, 1);
+      fold();
+      w.Quikan.scrollToAnchor('café');
+      await arrives(1200, 'in a folded section');
+      fold();
+      click('#content p a');
+      await arrives(1200, 'by a link');
+      assert.strictEqual(w.__cap.jumped.length, 2, 'the place left was not kept for Back');
+      w.eval('window.scrollTo(0, 0)');
+      click('a[href="#inside"]');
+      await arrives(1800, 'in a closed <details>');
+      assert.strictEqual(w.document.querySelector('#content details').open, true);
+    }
+    const { w } = await freshPage();
+    await render(w, [paragraphs(3), '<a name="x"></a>', paragraphs(3), '<a id="x"></a>', paragraphs(20)].join('\n\n'));
+    fakeLayout(w);
+    w.Quikan.scrollToAnchor('x');
+    assert.strictEqual(w.scrollY, 700, 'an id wins over a name before it');
+  });
+
+  await test('a sync from the editor is followed to its line, unless the reader or a newer one takes over', async () => {
+    const { w } = await freshPage();
+    await render(w, paragraphs(60));
+    fakeLayout(w, 'return window.__real && /^p[0-9]$/.test(el.textContent) ? 150 : 100;');
+    // Real heights arrive as the first scroll gets there.
+    w.eval(`const move = window.scrollTo;
+      window.scrollTo = (...to) => { move(...to); window.__real = true; };
+      Quikan.setScrollSyncEnabled(true);`);
+    const sync = (...lines) => { w.__real = false; lines.forEach(line => w.Quikan.syncFromEditor(line, 0.5)); };
+    sync(40);
+    await settlesAt(() => w.scrollY, 2550, 'halfway into p20', 300);
+    sync(40, 60);
+    await settlesAt(() => w.scrollY, 3550, 'halfway into p30', 300);
+    assert.deepStrictEqual([...w.__cap.scrollSync], [], 'the editor was sent its own place');
+    sync(40);
+    w.eval(`window.dispatchEvent(new Event('wheel')); window.scrollTo(0, 1500)`);
+    await settlesAt(() => w.scrollY, 1500, 'the reader\'s own place', 300);
+    assert.deepStrictEqual(Array.from(w.__cap.scrollSync, m => m.line), [20]);
+  });
+
+  await test('a layout that moves the view is no scroll of the reader, but corrects the line of one', async () => {
+    const { w } = await freshPage();
+    await render(w, paragraphs(60));
+    fakeLayout(w, 'return window.__real && /^p[0-9]$/.test(el.textContent) ? 150 : 100;');
+    w.Quikan.setScrollSyncEnabled(true);
+    const lines = () => Array.from(w.__cap.scrollSync, m => m.line);
+    w.scrollTo(0, 2000);
+    await waitFor(() => lines().length === 1, 'the first scroll to be reported');
+    await quietPeriod(100);
+    // A picture above the view grows, and the browser keeps the text in place.
+    w.eval('window.__y = 2200; window.__resized(); window.dispatchEvent(new Event("scroll"));');
+    await quietPeriod(100);
+    assert.deepStrictEqual(lines(), [40]);
+    // The reader gets to blocks with estimated heights. The layout of that frame corrects them.
+    w.eval(`window.scrollTo(0, 3000);
+      requestAnimationFrame(() => { window.__real = true; window.__resized(); });`);
+    await waitFor(() => lines().length === 3, 'the corrected line');
+    assert.deepStrictEqual(lines(), [40, 60, 50]);
+    await quietPeriod(100);
+    w.eval('window.__y = 3100; window.__resized(); window.dispatchEvent(new Event("scroll"));');
+    await quietPeriod(100);
+    assert.strictEqual(lines().length, 3, 'a later layout is not the reader\'s');
+  });
+
   await test('a heading asked for in one document does not scroll the next', async () => {
     const { w } = await freshPage({ fakeMermaid: true });
     fakeLayout(w);

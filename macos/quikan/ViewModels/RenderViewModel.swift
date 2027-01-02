@@ -307,6 +307,14 @@ class RenderViewModel: ObservableObject {
         if isRendererReady { applyBaseURL() }
     }
 
+    /// The reader asked for a reload. A new address is the only way to make the page
+    /// load a picture again, as with `media` in the Windows host's session.rs.
+    func reloadDocument(_ markdown: String) {
+        folderToken += 1
+        if isRendererReady { applyBaseURL() }
+        renderMarkdown(markdown)
+    }
+
     private func applyBaseURL() {
         // Relative resource URLs in the rendered HTML resolve against this base,
         // so `image.png` becomes `quikan-local://folder-1/image.png`. The handler
@@ -351,6 +359,8 @@ class RenderViewModel: ObservableObject {
     private func revision(of markdown: String) -> Data {
         ReadingPosition.revision(of: markdown, bracketDelimiters: appliedBracketDelimiters)
     }
+
+    var documentURL: URL? { readingHistory.documentURL }
 
     func setReadingDocument(_ url: URL?) {
         readingHistory.setDocument(url)

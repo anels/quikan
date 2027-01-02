@@ -461,6 +461,58 @@ module.exports = async function () {
     assert.deepStrictEqual(formulas(), ['HOME/']);
   });
 
+  await test('inline math does not cross the border of a table cell', async () => {
+    const { w } = await freshPage();
+    const formulas = () => [...w.document.querySelectorAll('#content annotation')].map(a => a.textContent);
+    const rows = () => [...w.document.querySelectorAll('#content tr')].map(tr => [...tr.cells].map(cell => {
+      const copy = cell.cloneNode(true);
+      copy.querySelectorAll('.katex').forEach(el => el.replaceWith('<math>'));
+      return copy.textContent;
+    }));
+    const cases = [
+      ['|$HOME|$PATH|', ['$HOME', '$PATH'], []],
+      ['|A$|$B|', ['A$', '$B'], []],
+      ['$a|b$', ['$a', 'b$'], []],
+      ['|$HOME|$x$|', ['$HOME', '<math>'], ['x']],
+      ['|$x$|$y$|', ['<math>', '<math>'], ['x', 'y']],
+      ['|$\\|x\\|$|$y|', ['<math>', '$y'], ['\\|x\\|']],
+      ['|$a\\|b$ and $c|$d|', ['<math> and $c', '$d'], ['a\\|b']],
+      // With a border there the row would have a cell too many.
+      ['| $P(A|B)$ | 0.3 |', ['<math>', '0.3'], ['P(A|B)']],
+      ['| y | $|x|$ |', ['y', '<math>'], ['|x|']],
+      ['$P(A|B)$|$c', ['<math>', '$c'], ['P(A|B)']],
+      // An escaped backslash does not escape the border after it.
+      ['|$a\\\\|$b|', ['$a\\', '$b'], []],
+    ];
+    const before = '---\ntitle: x\n---\n\n`a|$b`\n\n$$\na\n|b\n$$\n\n```\n$c|\n\n$d\n```\n\n\\$ https://e.com/$a|$b\n\n';
+    for (const [row, cells, math] of cases) {
+      const table = `|$h|$i|\n|---|---|\n${row}\n|$j|$k|`;
+      for (const [md, drawn] of [
+        [table, math],
+        [before + table + '\n\n$|z|$', ['a\n|b', ...math, '|z|']],
+        ['text\n' + table, math],
+        [table.replace(/^/gm, '> '), math],
+        ['- > a\n\n' + table.replace(/^/gm, '  '), math],
+        [table.replace(/\n/g, '\r\n'), math],
+      ]) {
+        await render(w, md + '\n');
+        assert.deepStrictEqual(rows(), [['$h', '$i'], cells, ['$j', '$k']], md);
+        assert.deepStrictEqual(formulas(), drawn, md);
+      }
+    }
+    // A line with "|" outside a table keeps its math.
+    for (const [md, math] of [
+      ['Use $|x|$ here', ['|x|']], ['|$HOME|$PATH|', ['HOME|']], ['|$a|$b|\n---', ['a|']], ['|$a|$b|\n|---|', ['a|']],
+      ['$a|$ b\n\n|a|b|\n|---|---|\n|c|d|\n\n$e|$ f', ['a|', 'e|']], ['- $a|$ b\n- c', ['a|']],
+    ]) {
+      await render(w, md + '\n');
+      assert.deepStrictEqual(formulas(), math, md);
+    }
+    await rendersInLinearTime(w, n => '|a|b|\n|---|---|\n' + '|$A|$B|\n'.repeat(n), 300, 'a long table');
+    await rendersInLinearTime(w, n => '|a|b|\n|---|---|\n|$A|$B|\n\n$x|$ y\n\n'.repeat(n), 100, 'many tables');
+    await rendersInLinearTime(w, n => '|a|b|\n|---|---|\n|' + '$a\\| '.repeat(n) + '|b|\n', 2000, 'a long cell');
+  });
+
   await test('a fence inside a code span shows as written', async () => {
     const { w } = await freshPage();
     await render(w, '`\n```\nx\n```\n`\n\n$y$\n');

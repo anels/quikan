@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 @testable import Quikan
 
@@ -1114,5 +1115,102 @@ final class DocumentLifecycleTests: XCTestCase {
         XCTAssertEqual(asked, other)
         XCTAssertEqual(sut.fileURL, old)
         XCTAssertEqual(prompts.questionCount, 0, "the edits are not at risk")
+    }
+
+    // MARK: - what was typed a moment ago
+
+    /// An editor on `sut`. A test that types and goes on without a pause is as
+    /// fast as two key presses that wait for a busy app.
+    private func openEditor() async throws -> (NSWindow, NSTextView) {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 300),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let host = NSHostingView(rootView: MarkdownEditorView(
+            documentVM: sut, previewFontSize: 14, editorSearch: EditorSearchController()))
+        window.contentView = host
+        addTeardownBlock { @MainActor in window.close() }
+        window.makeKeyAndOrderFront(nil)
+        func textView(in view: NSView) -> NSTextView? {
+            (view as? NSTextView) ?? view.subviews.lazy.compactMap { textView(in: $0) }.first
+        }
+        try await waitUntil { textView(in: host)?.string == self.sut.text }
+        let found = try XCTUnwrap(textView(in: host))
+        window.makeFirstResponder(found)
+        return (window, found)
+    }
+
+    private func type(_ text: String, into textView: NSTextView) {
+        textView.insertText(text, replacementRange: NSRange(location: 0, length: 0))
+    }
+
+    func test_saveAndSaveAs_writeTheLastKeystroke() async throws {
+        let file = try loadFile("old")
+        let (_, textView) = try await openEditor()
+        type("7", into: textView)
+        XCTAssertEqual(sut.save(), .saved)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "7old")
+
+        let other = tempDir.appendingPathComponent("other.md")
+        prompts.saveURL = other
+        type("8", into: textView)
+        XCTAssertEqual(sut.saveAs(), .saved)
+        XCTAssertEqual(try String(contentsOf: other, encoding: .utf8), "87old")
+        XCTAssertFalse(sut.isDirty)
+    }
+
+    func test_closeQuitAndAnotherFile_askAboutTheLastKeystroke() async throws {
+        let file = try loadFile("old")
+        let other = try makeFile("other.md", in: tempDir)
+        let (window, textView) = try await openEditor()
+        let coordinator = WindowCloseInterceptor.Coordinator(documentVM: sut)
+        for (name, leave) in [
+            ("close", { coordinator.windowShouldClose(window) }),
+            ("quit", {
+                let delegate = window.delegate
+                defer { window.delegate = delegate }
+                window.delegate = coordinator
+                return AppDelegate.terminateReply(for: [window]) == .terminateNow
+            }),
+            ("another file", { self.sut.replace(with: other) }),
+        ] as [(String, () -> Bool)] {
+            XCTAssertTrue(coordinator.windowShouldClose(window), "nothing was typed")
+            let asked = prompts.questionCount
+            type("7", into: textView)
+            XCTAssertFalse(leave(), name)
+            XCTAssertEqual(prompts.questionCount, asked + 1, name)
+            XCTAssertEqual(sut.fileURL, file, name)
+            XCTAssertEqual(sut.save(), .saved)
+        }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "777old")
+    }
+
+    func test_reload_doesNotDropTheLastKeystroke() async throws {
+        let file = try loadFile("old")
+        let (_, textView) = try await openEditor()
+        try "from disk".write(to: file, atomically: true, encoding: .utf8)
+        type("7", into: textView)
+        sut.fileDidChange()
+        XCTAssertEqual(sut.externalChange, .contents)
+        sut.requestReload()
+        XCTAssertEqual(prompts.questionCount, 1)
+        // Whatever else is on its way to the editor has arrived after this.
+        type("8", into: textView)
+        try await waitUntil { self.sut.text == "87old" }
+        XCTAssertEqual(textView.string, "87old")
+    }
+
+    /// Text that an input method is still composing is in the editor, so it is saved, and the composition goes on.
+    func test_saveDuringComposition_keepsTheComposition() async throws {
+        let file = try loadFile("old")
+        let (_, textView) = try await openEditor()
+        textView.setMarkedText("\u{306B}", selectedRange: NSRange(location: 1, length: 0),
+                               replacementRange: NSRange(location: 3, length: 0))
+        XCTAssertEqual(sut.save(), .saved)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "old\u{306B}")
+        XCTAssertEqual(textView.markedRange(), NSRange(location: 3, length: 1))
+        textView.insertText("\u{4E8C}", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertFalse(textView.hasMarkedText())
+        XCTAssertEqual(sut.save(), .saved)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "old\u{4E8C}")
     }
 }

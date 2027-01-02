@@ -94,7 +94,21 @@ final class DocumentSession: ObservableObject {
     enum Palette { case commands, files }
 
     /// The list over the window, if one is open.
-    @Published var palette: Palette?
+    @Published var palette: Palette? {
+        didSet {
+            if oldValue == nil, palette != nil {
+                let responder = window?.firstResponder
+                // A text field types through a text view that the whole window shares.
+                let field = (responder as? NSTextView).flatMap { $0.isFieldEditor ? $0.delegate as? NSView : nil }
+                focusBeforePalette = field ?? responder as? NSView
+            } else if oldValue != nil, palette == nil {
+                // Before the chosen command runs: it can act on the focus, or move it.
+                if let view = focusBeforePalette, view.window === window { window?.makeFirstResponder(view) }
+                focusBeforePalette = nil
+            }
+        }
+    }
+    private weak var focusBeforePalette: NSView?
     @Published var windowWidth: CGFloat = 0
     @Published private var sidebarVisibility = SidebarVisibility()
     @Published var sidebarTab = SidebarTab.outline
@@ -199,12 +213,7 @@ final class DocumentSession: ObservableObject {
         case .findNext: moveMatch(editorSearch.findNext, renderer.search.findNext)
         case .findPrevious: moveMatch(editorSearch.findPrevious, renderer.search.findPrevious)
         case .insertLink: insertLinkAtEditorCaret()
-        case .export(let kind):
-            if let textView = editorSearch.textView,
-               let coordinator = textView.delegate as? MarkdownEditorView.Coordinator {
-                coordinator.flushText(in: textView)
-            }
-            exporter.export(kind, document: document, renderer: renderer)
+        case .export(let kind): exporter.export(kind, document: document, renderer: renderer)
         case .selectTheme(let theme):
             if let theme { renderer.setTheme(theme) } else { renderer.useSettingsTheme() }
         }

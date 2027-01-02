@@ -10,7 +10,7 @@ import { refreshQuickOpen } from './quickopen';
 import { onDocument } from './session';
 import { settings } from './settings';
 import { showSidebarTab } from './sidebar';
-import { treeRow } from './treerow';
+import { replaceRows, treeRow } from './treerow';
 import { filterFiles, flattenTree, folderOf, type Row } from './workspace';
 
 const treeChildren = new Map<string, Entry[]>();
@@ -233,7 +233,7 @@ export function renderTree() {
   const rows: Row[] = query
     ? found.slice(0, MAX_FILTERED).map((entry) => ({ entry, depth: 0 }))
     : flattenTree(treeChildren.get('') ?? [], (path) => treeChildren.get(path), treeExpanded);
-  $('fileTree').replaceChildren(...rows.map((row) => fileRow(row, query !== '')));
+  replaceRows($('fileTree'), rows.map((row) => fileRow(row, query !== '')));
   const isCut = found.length > rows.length;
   $('filesEmpty').hidden = rows.length > 0 && !isCut;
   if (isCut) {
@@ -248,6 +248,7 @@ export function renderTree() {
 function fileRow({ entry, depth }: Row, showsFolder: boolean): HTMLElement {
   const toggle = () => void toggleFolder(entry.path);
   const { row, title } = treeRow({
+    key: entry.path,
     depth,
     title: entry.name,
     tooltip: entry.path,

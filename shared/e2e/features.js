@@ -181,6 +181,16 @@ module.exports = async function () {
     over('mouseout', '#content a');
     over('mouseover', '#content p:last-child');
     assert.deepStrictEqual(seen(), ['a.md', '']);
+    // The menu can open without the pointer.
+    over('contextmenu', '#content a');
+    over('mouseover', '#content p:last-child');
+    assert.deepStrictEqual(seen(), ['a.md', '']);
+    // A link in a diagram has its address in xlink:href.
+    await render(w, '<svg><a xlink:href="b.md"><text>b</text></a></svg>\n');
+    over('contextmenu', '#content svg text');
+    over('mouseout', '#content svg text');
+    assert.deepStrictEqual(seen(), ['b.md', '']);
+    await render(w, '[a](a.md)\n\ntext\n');
     // Redrawn without the link, which reports no mouseout then.
     over('mouseover', '#content a');
     await render(w, 'text\n');

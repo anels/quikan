@@ -63,6 +63,9 @@ struct MarkdownRenderView: View {
         .onChange(of: documentVM.fileURL) { _, fileURL in
             renderVM.showDocument(documentVM.text, at: fileURL)
         }
+        .onChange(of: documentVM.forcedReloads) {
+            renderVM.reloadDocument(documentVM.text)
+        }
         .onChange(of: isEditorMode) { _, enabled in
             renderVM.setScrollSync(enabled: enabled)
         }

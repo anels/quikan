@@ -102,9 +102,9 @@ function statusWithoutResults(): string | null {
   return null;
 }
 
-const summary = (hits: number, files: number) => t(
+const summary = (matches: number, files: number) => t(
   'searchSummary',
-  hits === 1 ? t('searchHitsOne') : t('searchHits', hits),
+  matches === 1 ? t('searchHitsOne') : t('searchHits', matches),
   files === 1 ? t('searchFilesOne') : t('searchFiles', files),
 );
 
@@ -123,7 +123,7 @@ function renderSearch() {
   const groups = groupHits(searchHits);
   status.textContent = searchHits.length === 0 && searchDone
     ? t('searchEmpty')
-    : summary(searchHits.length, groups.length) + (searchDone?.truncated ? ` · ${t('searchTruncated')}` : '');
+    : summary(searchHits.reduce((sum, hit) => sum + hit.matches, 0), groups.length) + (searchDone?.truncated ? ` · ${t('searchTruncated')}` : '');
   const rows: HTMLElement[] = [];
   const query = searchedFor;
   for (const group of groups) {

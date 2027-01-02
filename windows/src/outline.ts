@@ -6,7 +6,7 @@ import { showPreview } from './layout';
 import { updateSidebar } from './sidebar';
 import { preview } from './panes';
 import { buildTocTree, filterHeadings, flattenToc, type TocNode } from './toc';
-import { treeRow } from './treerow';
+import { replaceRows, treeRow } from './treerow';
 
 let headings: Heading[] = [];
 let currentAnchor = '';
@@ -57,7 +57,7 @@ function renderToc() {
   $('tocEmpty').hidden = listed.length > 0;
   $('tocEmpty').textContent = t(headings.length > 0 ? 'searchEmpty' : 'noHeadings');
   $('tocFind').hidden = listed.length > 0 || headings.length === 0;
-  $('toc').replaceChildren(...flattenToc(tree, collapsed()).map(tocRow));
+  replaceRows($('toc'), flattenToc(tree, collapsed()).map(tocRow));
 }
 
 function jumpTo(anchor: string) {
@@ -83,6 +83,7 @@ function tocRow(node: TocNode): HTMLElement {
     },
   };
   const { row, title: button } = treeRow({
+    key: anchor,
     depth: node.depth,
     title,
     tooltip: title,
