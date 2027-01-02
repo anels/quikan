@@ -100,18 +100,22 @@ enum MarkdownFormat {
             let inside = selLen >= 2 * m && holds(min(run(loc, 1), run(loc + selLen, -1)))
             let outside = holds(min(run(loc, -1), run(loc + selLen, 1)))
             let alternate = String(repeating: "_", count: m)
-            if markerRuns(in: selected).filter(holds).count >= 4, loc >= m, loc + selLen + m <= length,
+            let content = inside ? NSRange(location: loc + m, length: selLen - 2 * m) : selected
+            // "**" at one end with another "**" inside is a bold span: no "*" of it is an outer one.
+            let endsInBold = marker == "*" && inside && markerRuns(in: content).contains(2)
+                && (run(loc, 1) == 2 || run(loc + selLen, -1) == 2)
+            if endsInBold || markerRuns(in: selected).filter(holds).count >= 4, loc >= m, loc + selLen + m <= length,
                ns.substring(with: NSRange(location: loc - m, length: m)) == alternate,
                ns.substring(with: NSRange(location: loc + selLen, length: m)) == alternate {
                 let outer = NSRange(location: loc - m, length: selLen + 2 * m)
                 return Edit(text: ns.replacingCharacters(in: outer, with: sel), replacedRange: outer,
                             replacement: sel, selectedRange: NSRange(location: outer.location, length: selLen))
             }
-            let content = inside ? NSRange(location: loc + m, length: selLen - 2 * m) : selected
             // Alternate delimiters preserve two existing spans instead of joining their markers.
             if marker == "*" || marker == "**",
                inside || outside,
-               joinsTwoSpans(ns.substring(with: content), marker.unicodeScalars.first!, holds, markersAreSelected: inside) {
+               endsInBold
+                || joinsTwoSpans(ns.substring(with: content), marker.unicodeScalars.first!, holds, markersAreSelected: inside) {
                 let span = inside ? selected : NSRange(location: loc - m, length: selLen + 2 * m)
                 let replacement = alternate + ns.substring(with: span) + alternate
                 return Edit(text: ns.replacingCharacters(in: span, with: replacement), replacedRange: span,
@@ -188,9 +192,9 @@ enum MarkdownFormat {
             runs.append((faces(after, before), faces(before, after)))
         }
         guard runs.count >= 2, let first = runs.first, let last = runs.last, first.closes, last.opens else { return false }
-        // A run between two letters can be either. Around a selection the
-        // markers are more likely those of the last press.
-        return markersAreSelected || (!first.opens && !last.closes)
+        // Runs between letters can be either, so these two can be one span. Around a
+        // selection the markers are then more likely those of the last press.
+        return markersAreSelected || !first.opens || !last.closes
     }
 
     /// Wraps the selection in a link, or inserts an empty one. The caret (or

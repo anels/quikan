@@ -159,13 +159,26 @@
         window.requestAnimationFrame(function () {
             scrollRafPending = false;
             reportTopLine();
+            followReader();
         });
     });
 
     // A layout can move the view: the browser keeps the text in view in its place, or the page
     // now ends above it. Observers run right after the layout of a frame, and the reader's own
     // scrolls have had their event by then, so what is new in scrollY is the layout's doing.
-    new ResizeObserver(function () { knownScrollY = window.scrollY; }).observe(document.documentElement);
+    new ResizeObserver(function () {
+        // The blocks the reader has just scrolled to got their real heights: the line was a guess.
+        if (isReaderAhead) { reportTopLine(); followReader(); }
+        knownScrollY = window.scrollY;
+    }).observe(document.documentElement);
+
+    let isReaderAhead = false;
+    let readerFrame = 0;
+    function followReader() {
+        isReaderAhead = true;
+        window.cancelAnimationFrame(readerFrame);
+        readerFrame = window.requestAnimationFrame(function () { isReaderAhead = false; });
+    }
 
     // A script can ask for a layout between two frames. The event then comes before the observer.
     function endedByShorterPage(y) {

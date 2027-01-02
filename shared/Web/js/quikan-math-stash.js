@@ -31,7 +31,7 @@
                     line = block.first;
                     found.push({ ...block, fenced: token.codeBlockStyle !== 'indented' });
                 } else if (token.type === 'table') {
-                    tables.push(linesOf(token, line));
+                    tables.push({ ...linesOf(token, line), columns: token.header.length });
                 } else if (token.type === 'list') {
                     let at = line;
                     for (const item of token.items) {
@@ -245,25 +245,29 @@
         // followed by a digit. Prices such as `$7,463 and $356` stay text.
         // So `$HOME/$USER` in prose is a formula. A code span and an address bind tighter
         // than "$", so neither is inside a match. In a table row a "|" ends the cell, unless it
-        // is written as "\|".
+        // is written as "\|" or gives the row more cells than the table has, as in |$P(A|B)$|0.3|.
         const inlineMath = function (any, last) {
             return new RegExp('\\$(?=[^\\s$])((?:(?!MDCODE_\\d+_' + nonce + ')' + any + ')*?' + last + ')\\$(?!\\d)', 'g');
         };
         const inText = inlineMath('[^$\\n]', '[^\\s$]');
         const inRow = inlineMath('(?:\\\\\\||[^$|\\n])', '(?:\\\\\\||[^\\s$|])');
-        // Where the rows start now. Their lines are known in the source.
-        const rows = new Set();
+        const cellsIn = function (line) {
+            const row = line.replace(/^(?:[\s>]|[-*+]\s|\d+[.)]\s)*/, '').trimEnd().replace(/\\\|/g, '');
+            return row.replace(/^\||\|$/g, '').split('|').length;
+        };
+        // Where the rows start now, and the columns of their table. Their lines are known in the source.
+        const rows = new Map();
         let table = 0;
         let start = 0;
         do {
             const at = offsetMap.toOriginal(start) - sourceStart;
             while (table < tables.length && at >= lineStarts[tables[table].last + 1]) { table += 1; }
             if (table === tables.length) { break; }
-            if (at >= lineStarts[tables[table].first]) { rows.add(start); }
+            if (at >= lineStarts[tables[table].first]) { rows.set(start, tables[table].columns); }
             start = processed.indexOf('\n', start) + 1;
         } while (start > 0);
         runPass(/[^\n]+/g, function (line, offset) {
-            return line.replace(rows.has(offset) ? inRow : inText, function (raw, expr, at) {
+            return line.replace(rows.has(offset) && cellsIn(line) <= rows.get(offset) ? inRow : inText, function (raw, expr, at) {
                 return stashMath('inline', expr, raw, offset + at);
             });
         });

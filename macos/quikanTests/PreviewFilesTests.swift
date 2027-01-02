@@ -166,6 +166,28 @@ final class PreviewFilesTests: XCTestCase {
         XCTAssertEqual(shown, "Paragraph number 40.")
     }
 
+    /// Another file of the folder takes the window, which stores the place once more.
+    func testReopensAtTheParagraphAfterAnotherFileTookTheWindow() async throws {
+        let body = (0..<80).map { "Paragraph number \($0).\n\n" }.joined()
+        let first = try await openNote("# Long\n\n" + body)
+        try await first.wait(until: "document.querySelectorAll('#content p').length === 80")
+        _ = try await first.js("""
+            const p = document.querySelectorAll('#content p')[40];
+            window.scrollTo({ top: scrollY + p.getBoundingClientRect().top + 3, behavior: 'instant' });
+            """)
+        try await waitUntil { self.defaults.array(forKey: "readingPositions")?.count == 1 }
+        let other = try makeFile("other.md", in: folder, content: "Other.\n")
+        XCTAssertTrue(first.document.replace(with: other))
+        first.renderer.startDocument(first.document.text, at: other)
+        try await first.wait(until: "document.getElementById('content').textContent.includes('Other.')")
+        first.window.contentView = nil
+
+        let second = try await openNote("# Long\n\n" + (0..<60).map { "New text \($0).\n\n" }.joined() + body)
+        try await second.wait(until: "document.querySelectorAll('#content p').length === 140 && window.scrollY > 0")
+        let shown = try await second.js("return \(Self.topParagraph)") as? String
+        XCTAssertEqual(shown, "Paragraph number 40.")
+    }
+
     // MARK: - Names with a percent sign
 
     private func urlsOpened(by preview: Preview, count: Int) async throws -> [URL] {
@@ -266,6 +288,21 @@ final class PreviewFilesTests: XCTestCase {
             guard let url = resolve(href, in: docs) else { continue }
             XCTAssertFalse(WebRendererView.Coordinator.mayOpenClickedLink(url, in: docs), "\(href) -> \(url.path)")
         }
+    }
+
+    /// The address is shown while the pointer is on the link.
+    func testHoveredAddressGoesAwayWithThePointer() async throws {
+        let note = try makeFile("other.md", in: folder)
+        let preview = try await openNote("[other](other.md)\n\nText.\n")
+        try await preview.wait(until: "document.querySelector('#content a') !== null")
+        func move(_ event: String) async throws {
+            _ = try await preview.js("document.querySelector('#content a').dispatchEvent(new MouseEvent('\(event)', { bubbles: true }))")
+        }
+        try await move("mouseover")
+        try await waitUntil { preview.renderer.hoveredURL == note.path }
+        try await move("mouseout")
+        try await waitUntil { preview.renderer.hoveredURL != note.path }
+        XCTAssertEqual(preview.renderer.hoveredURL, "")
     }
 
     // MARK: - Copy Link
@@ -394,8 +431,8 @@ final class PreviewFilesTests: XCTestCase {
     func testBookmarksPointToTheirHeadingsWithATableOfContents() async throws {
         // The introduction names every section, as one often does.
         let text = "# Guide\n\nmark-a\n\nThis guide covers setup, usage and then tips.\n\n[TOC]\n\n"
-            + section("Setup", "mark-b") + section("Usage", "mark-c") + section("Tips", "mark-d")
-        try await assertBookmarks(text, titles: ["Guide", "Setup", "Usage", "Tips"], sections: ["mark-a", "mark-b", "mark-c", "mark-d"])
+            + section("Setup", "mark-b") + section("🚀 Usage", "mark-c") + section("⚙️ Tips", "mark-d")
+        try await assertBookmarks(text, titles: ["Guide", "Setup", "🚀 Usage", "⚙️ Tips"], sections: ["mark-a", "mark-b", "mark-c", "mark-d"])
     }
 
     func testBookmarksWithATableOfContentsInTheMiddleAndRepeatedTitles() async throws {

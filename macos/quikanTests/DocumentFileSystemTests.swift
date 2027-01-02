@@ -32,6 +32,12 @@ final class DocumentFileSystemTests: XCTestCase {
 
     // MARK: - Volumes without an exclusive rename
 
+    /// On CI a skip would pass unnoticed.
+    private func skip(_ reason: String) -> Error {
+        if ProcessInfo.processInfo.environment["CI"] != nil { XCTFail(reason) }
+        return XCTSkip(reason)
+    }
+
     private func hdiutil(_ arguments: String...) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
@@ -42,7 +48,7 @@ final class DocumentFileSystemTests: XCTestCase {
         try process.run()
         let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw XCTSkip("hdiutil \(arguments): \(text)") }
+        guard process.terminationStatus == 0 else { throw skip("hdiutil \(arguments): \(text)") }
     }
 
     /// A small disk image, mounted until the test ends.
@@ -85,6 +91,12 @@ final class DocumentFileSystemTests: XCTestCase {
         XCTAssertThrowsError(try DiskSnapshot.writeNew(Data("mine".utf8), to: new)) { XCTAssertTrue($0 is SaveVersionChanged, "\($0)") }
         XCTAssertEqual(try String(contentsOf: new, encoding: .utf8), "second")
 
+        // Fits once, but not beside its own draft.
+        let large = String(repeating: "Most of the volume. ", count: 300_000)
+        sut.updateText(large)
+        panel.saveURL = volume.appendingPathComponent("large.md")
+        XCTAssertEqual(sut.saveAs(), .saved, sut.errorMessage ?? "")
+        try FileManager.default.removeItem(at: volume.appendingPathComponent("large.md"))
         sut.updateText(String(repeating: "More than the volume holds. ", count: 500_000))
         panel.saveURL = volume.appendingPathComponent("big.md")
         XCTAssertEqual(sut.saveAs(), .failed)
@@ -98,7 +110,7 @@ final class DocumentFileSystemTests: XCTestCase {
 
     private func skipIfCaseMatters() throws {
         let values = try folder.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
-        try XCTSkipIf(values.volumeSupportsCaseSensitiveNames != false, "the temporary folder's volume tells letter case apart")
+        if values.volumeSupportsCaseSensitiveNames != false { throw skip("the temporary folder's volume tells letter case apart") }
     }
 
     func testCaseOnlyRenameIsFollowed() async throws {

@@ -121,8 +121,8 @@ async function freshPage(opts) {
   vc.on('error', (...a) => errors.push(a.join(' ')));
   const dom = await JSDOM.fromFile(webDir + '/renderer.html', {
     resources: 'usable', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
-    // jsdom has no layout to observe; ScrollSyncTests.swift checks what this is for.
-    beforeParse: window => { window.ResizeObserver = class { observe() {} }; },
+    // jsdom has no layout to observe. __resized() stands for one that changed the page's size.
+    beforeParse: window => { window.ResizeObserver = class { constructor(resized) { window.__resized = resized; } observe() {} }; },
   });
   const w = dom.window;
   pages.push({ w, errors });
@@ -146,7 +146,9 @@ async function render(w, markdown) {
 // fail on a busy machine instead. The best of five rounds drops most of the noise.
 async function rendersInLinearTime(w, source, n, label) {
   const best = { [n]: Infinity, [4 * n]: Infinity };
-  for (let round = 0; round < 5; round++) {
+  // On a busy machine every one of a few rounds can be slow; a slow pattern stays slow in all.
+  const isLinear = () => best[4 * n] <= 8 * best[n] + 50;
+  for (let round = 0; round < 5 || (round < 20 && !isLinear()); round++) {
     for (const size of [n, 4 * n]) {
       await render(w, 'Something else, so that nothing is reused.\n');
       const started = performance.now();
@@ -154,7 +156,7 @@ async function rendersInLinearTime(w, source, n, label) {
       best[size] = Math.min(best[size], performance.now() - started);
     }
   }
-  assert.ok(best[4 * n] <= 8 * best[n] + 50, `${label}: ${best[n].toFixed(1)} ms, and ${best[4 * n].toFixed(1)} ms for four times as much`);
+  assert.ok(isLinear(), `${label}: ${best[n].toFixed(1)} ms, and ${best[4 * n].toFixed(1)} ms for four times as much`);
 }
 
 function slugReference(text) { // the expected slug rule, written out independently of quikan-text.js

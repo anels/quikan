@@ -243,8 +243,9 @@ struct MarkdownEditorView: NSViewRepresentable {
                         // one past the end back, so the place tells an own scroll, not the time.
                         let clip = scrollView.contentView
                         if let followed = self.followedPosition {
+                            if abs(clip.bounds.minY - followed) < 1 { return }
                             let wanted = NSRect(origin: NSPoint(x: 0, y: followed), size: clip.bounds.size)
-                            if [followed, clip.constrainBoundsRect(wanted).minY].contains(where: { abs(clip.bounds.minY - $0) < 1 }) {
+                            if abs(clip.bounds.minY - clip.constrainBoundsRect(wanted).minY) < 1 {
                                 self.followedPosition = clip.bounds.minY
                                 return
                             }

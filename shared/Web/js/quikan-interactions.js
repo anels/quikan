@@ -16,11 +16,12 @@
         lastHoveredHref = null;
         postToHost('linkHovered', '');
     }
+    // A link in an SVG, such as a diagram, can have its address in xlink:href.
+    function addressOf(link) { return link && (link.getAttribute('href') ?? link.getAttribute('xlink:href')); }
     function hover(e) {
-        const link = e.target.closest('a[href]');
+        const href = addressOf(e.target.closest('a'));
         // A link that a render removed has sent no mouseout.
-        if (!link) { endHover(); return; }
-        const href = link.getAttribute('href') || '';
+        if (!href) { endHover(); return; }
         if (href === lastHoveredHref) { return; }
         lastHoveredHref = href;
         postToHost('linkHovered', href);
@@ -29,7 +30,7 @@
     // A menu opened without the pointer: the Mac's Copy Link asks which link it is for.
     document.addEventListener('contextmenu', hover);
     document.addEventListener('mouseout', function (e) {
-        if (e.target.closest('a[href]')) { endHover(); }
+        if (addressOf(e.target.closest('a'))) { endHover(); }
     });
     P.endHover = endHover;
 

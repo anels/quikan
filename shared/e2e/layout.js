@@ -299,6 +299,30 @@ module.exports = async function () {
     assert.deepStrictEqual(Array.from(w.__cap.scrollSync, m => m.line), [20]);
   });
 
+  await test('a layout that moves the view is no scroll of the reader, but corrects the line of one', async () => {
+    const { w } = await freshPage();
+    await render(w, paragraphs(60));
+    fakeLayout(w, 'return window.__real && /^p[0-9]$/.test(el.textContent) ? 150 : 100;');
+    w.Quikan.setScrollSyncEnabled(true);
+    const lines = () => Array.from(w.__cap.scrollSync, m => m.line);
+    w.scrollTo(0, 2000);
+    await waitFor(() => lines().length === 1, 'the first scroll to be reported');
+    await quietPeriod(100);
+    // A picture above the view grows, and the browser keeps the text in place.
+    w.eval('window.__y = 2200; window.__resized(); window.dispatchEvent(new Event("scroll"));');
+    await quietPeriod(100);
+    assert.deepStrictEqual(lines(), [40]);
+    // The reader gets to blocks with estimated heights. The layout of that frame corrects them.
+    w.eval(`window.scrollTo(0, 3000);
+      requestAnimationFrame(() => { window.__real = true; window.__resized(); });`);
+    await waitFor(() => lines().length === 3, 'the corrected line');
+    assert.deepStrictEqual(lines(), [40, 60, 50]);
+    await quietPeriod(100);
+    w.eval('window.__y = 3100; window.__resized(); window.dispatchEvent(new Event("scroll"));');
+    await quietPeriod(100);
+    assert.strictEqual(lines().length, 3, 'a later layout is not the reader\'s');
+  });
+
   await test('a heading asked for in one document does not scroll the next', async () => {
     const { w } = await freshPage({ fakeMermaid: true });
     fakeLayout(w);

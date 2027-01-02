@@ -703,6 +703,90 @@
     1,
     9
    ]
+  },
+  {
+   "name": "bold and italic spans at the ends of the selection both stay",
+   "marker": "*",
+   "text": "**Note:** see *below*",
+   "from": 0,
+   "to": 21,
+   "expected": "_**Note:** see *below*_",
+   "selection": [
+    1,
+    22
+   ]
+  },
+  {
+   "name": "a second press around bold and italic spans takes the underscores off",
+   "marker": "*",
+   "text": "_**Note:** see *below*_",
+   "from": 1,
+   "to": 22,
+   "expected": "**Note:** see *below*",
+   "selection": [
+    0,
+    21
+   ]
+  },
+  {
+   "name": "italic and bold spans at the ends of the selection both stay",
+   "marker": "*",
+   "text": "*see* **b**",
+   "from": 0,
+   "to": 11,
+   "expected": "_*see* **b**_",
+   "selection": [
+    1,
+    12
+   ]
+  },
+  {
+   "name": "italic around a span at its start, all selected",
+   "marker": "*",
+   "text": "**a* b*",
+   "from": 0,
+   "to": 7,
+   "expected": "*a* b",
+   "selection": [
+    0,
+    5
+   ]
+  },
+  {
+   "name": "crossing a span between letters and one after a space preserves both",
+   "marker": "**",
+   "text": "**\u4e2d\u6587**\u548c **b**",
+   "from": 2,
+   "to": 11,
+   "expected": "__**\u4e2d\u6587**\u548c **b**__",
+   "selection": [
+    2,
+    15
+   ]
+  },
+  {
+   "name": "crossing a span after a space and one between letters preserves both",
+   "marker": "**",
+   "text": "**see** and a**b**",
+   "from": 2,
+   "to": 16,
+   "expected": "__**see** and a**b**__",
+   "selection": [
+    2,
+    20
+   ]
+  },
+  {
+   "name": "crossing two spans with an emoji between them preserves both",
+   "marker": "**",
+   "text": "**b**\ud83c\udf89**c**",
+   "from": 2,
+   "to": 10,
+   "expected": "__**b**\ud83c\udf89**c**__",
+   "selection": [
+    2,
+    14
+   ]
   }
  ],
  "insertLink": [

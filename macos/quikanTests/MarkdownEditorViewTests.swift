@@ -451,6 +451,7 @@ final class MarkdownEditorViewTests: XCTestCase {
             ("lines added at the end, where the caret is", "one\n|", "one\n|two\n"),
             ("lines added above the top", "|one", "|new\none"),
             ("a change in the caret's line", "one two| three", "1 two| three"),
+            ("the selected line added again below itself", "[- one]", "- one\n|- one"),
         ] {
             let (old, range) = parse(before)
             let (new, expected) = parse(after)
@@ -574,6 +575,39 @@ final class MarkdownEditorViewTests: XCTestCase {
         XCTAssertNotEqual(scrollView.contentView.bounds.minY, followed, accuracy: 1, "the resize moved nothing")
         XCTAssertEqual(bridge.commands.filter { if case .syncFromEditor = $0 { true } else { false } }.count, 0)
         withExtendedLifetime(coordinator) {}
+    }
+
+    /// A slow scroll can move by less than a point at a time.
+    @MainActor
+    func test_smallStepsOfTheWriter_areReported() async throws {
+        let (coordinator, renderVM, bridge, scrollView) = try mountedCoordinator(
+            (0..<200).map { "line \($0)" }.joined(separator: "\n"))
+        let clip = scrollView.contentView
+        renderVM.handlePreviewScroll(line: 100)
+        await drain()
+        bridge.clear()
+        let start = clip.bounds.minY
+        for step in 1...40 {
+            clip.scroll(to: NSPoint(x: 0, y: start + CGFloat(step) / 2))
+            await drain()
+        }
+        try await waitUntil { bridge.commands.contains { if case .syncFromEditor = $0 { true } else { false } } }
+        withExtendedLifetime(coordinator) {}
+    }
+
+    /// The jump to the top of a new document is not the writer's.
+    @MainActor
+    func test_newDocument_doesNotSendItsTopToThePreview() async throws {
+        let (coordinator, renderVM, bridge, scrollView) = try mountedCoordinator(
+            (0..<200).map { "line \($0)" }.joined(separator: "\n"))
+        renderVM.handlePreviewScroll(line: 100)
+        await drain()
+        bridge.clear()
+        let textView = try XCTUnwrap(scrollView.documentView as? NSTextView)
+        coordinator.startDocument(-1, in: textView)
+        await drain()
+        XCTAssertEqual(scrollView.contentView.bounds.minY, 0)
+        XCTAssertEqual(bridge.commands.filter { if case .syncFromEditor = $0 { true } else { false } }.count, 0)
     }
 
     /// A preview that was loaded again has lost its place, also when the editor had followed it there.

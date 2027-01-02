@@ -132,7 +132,6 @@ final class ScrollSyncTests: XCTestCase {
         let line = try XCTUnwrap(reported.lines.last, "the scroll right after a render was not reported")
         // The page can still move a little as the blocks there get their real heights.
         XCTAssertEqual(line, read[0] * 2 + read[1], accuracy: 3)
-        XCTAssertEqual(reported.lines.count, 1)
     }
 
     func test_pictureThatChangesThePage_isNotReported() async throws {
@@ -213,6 +212,16 @@ final class ScrollSyncTests: XCTestCase {
     }
 
     // MARK: - The place being read
+
+    /// The size changes while the page is still on its way to a heading.
+    func test_fontSizeDuringAJump_endsAtTheHeading() async throws {
+        try await render(longText(300))
+        try await evaluate("Quikan.scrollToAnchor('heading-240'); await frames_(4); Quikan.setFontSize(15)")
+        try await waitUntil("Math.abs(document.getElementById('heading-240').getBoundingClientRect().top) <= 40")
+        try await evaluate("await frames_(40)")
+        let top = try await numbers("return [document.getElementById('heading-240').getBoundingClientRect().top]")
+        XCTAssertEqual(top[0], 0, accuracy: 40)
+    }
 
     func test_lookSettings_keepTheBlockBeingRead() async throws {
         let list = (0..<400).map { "- item \($0) " + String(repeating: "and some more words ", count: 8) }.joined(separator: "\n")

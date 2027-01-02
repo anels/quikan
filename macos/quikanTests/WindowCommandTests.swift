@@ -470,6 +470,13 @@ final class WindowCommandTests: XCTestCase {
             try await usePalette(opener, for: nil, in: front, session)
             XCTAssertTrue(front.firstResponder === textView, opener)
         }
+        // One palette opened over the other.
+        choose("Command Palette…")
+        try await waitUntil { self.fieldEditor(in: front) != nil }
+        let first = fieldEditor(in: front)?.delegate as? NSView
+        try await usePalette("Open Quickly…", for: nil, in: front, session)
+        try await waitUntil { first?.window == nil }
+        XCTAssertTrue(front.firstResponder === textView, "one palette over the other")
         try press("8", 28, in: front)
         XCTAssertEqual(textView.string, "8text")
 

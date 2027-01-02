@@ -305,12 +305,13 @@ enum RendererProcessPool {
         /// `link_action` on Windows, and only a file inside the folder decides it.
         ///
         /// - Returns: nil for a relative href when no file is open, since there
-        ///   is nothing to resolve it against.
+        ///   is nothing to resolve it against, and for an empty one, which the
+        ///   page sends when the pointer leaves a link.
         static func resolveLinkURL(_ href: String, relativeTo directory: URL?) -> URL? {
             if let url = URL(string: href), url.scheme != nil {
                 return url
             }
-            guard let directory else { return nil }
+            guard let directory, !href.isEmpty else { return nil }
             let base = directory.hasDirectoryPath
                 ? directory
                 : URL(fileURLWithPath: directory.path, isDirectory: true)
@@ -537,6 +538,7 @@ final class RendererWebView: WKWebView {
         if hoveredHref.isEmpty {
             // Nothing says which link it is, so the item is greyed out.
             item.action = nil
+            item.isEnabled = false
         } else if let address = addressToCopy(hoveredHref) {
             item.target = self
             item.action = #selector(copyAddress(_:))

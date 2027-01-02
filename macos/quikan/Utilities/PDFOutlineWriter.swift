@@ -41,7 +41,10 @@ enum PDFOutlineWriter {
     /// spacing, and in Chinese or Japanese a line breaks where there is no space,
     /// so matching compares lowercased text without any whitespace.
     private static func normalized(_ text: String) -> String {
-        text.lowercased().filter { !$0.isWhitespace }
+        text.lowercased().filter { character in
+            // The text of a PDF has no emoji.
+            !character.isWhitespace && !character.unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value == 0xFE0F }
+        }
     }
 
     /// The page each heading starts on. Search order follows the headings so

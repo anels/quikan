@@ -477,6 +477,10 @@ module.exports = async function () {
       ['|$x$|$y$|', ['<math>', '<math>'], ['x', 'y']],
       ['|$\\|x\\|$|$y|', ['<math>', '$y'], ['\\|x\\|']],
       ['|$a\\|b$ and $c|$d|', ['<math> and $c', '$d'], ['a\\|b']],
+      // With a border there the row would have a cell too many.
+      ['| $P(A|B)$ | 0.3 |', ['<math>', '0.3'], ['P(A|B)']],
+      ['| y | $|x|$ |', ['y', '<math>'], ['|x|']],
+      ['$P(A|B)$|$c', ['<math>', '$c'], ['P(A|B)']],
       // An escaped backslash does not escape the border after it.
       ['|$a\\\\|$b|', ['$a\\', '$b'], []],
     ];

@@ -65,8 +65,9 @@ function joinsTwoSpans(content: string, char: string, holds: (count: number) => 
     .map(([, before, after]) => ({ opens: faces(after, before), closes: faces(before, after) }));
   const first = runs[0], last = runs.at(-1);
   if (runs.length < 2 || !first.closes || !last!.opens) return false;
-  // A run between two letters can be either. Around a selection the markers are more likely those of the last press.
-  return markersAreSelected || (!first.opens && !last!.closes);
+  // Runs between letters can be either, so these two can be one span. Around a selection the markers are then more
+  // likely those of the last press.
+  return markersAreSelected || !first.opens || !last!.closes;
 }
 
 /** Wraps or unwraps `marker`; pressing the shortcut twice undoes it. */
@@ -80,13 +81,16 @@ export function toggleWrapper(marker: string, text: string, from: number, to: nu
     const inside = selected.length >= 2 * m && holds(Math.min(run(text, from, 1, marker[0]), run(text, to, -1, marker[0])));
     const outside = holds(Math.min(run(text, from, -1, marker[0]), run(text, to, 1, marker[0])));
     const alternate = '_'.repeat(m);
-    if (markerRuns(selected, marker[0]).filter(holds).length >= 4 &&
+    // "**" at one end with another "**" inside is a bold span: no "*" of it is an outer one.
+    const endsInBold = marker === '*' && inside && markerRuns(inner, '*').includes(2) &&
+      (run(text, from, 1, '*') === 2 || run(text, to, -1, '*') === 2);
+    if ((endsInBold || markerRuns(selected, marker[0]).filter(holds).length >= 4) &&
         text.slice(from - m, from) === alternate && text.slice(to, to + m) === alternate) {
       return { from: from - m, to: to + m, insert: selected, anchor: from - m, head: to - m };
     }
     // Alternate delimiters preserve two existing spans instead of joining their markers.
     if ((marker === '*' || marker === '**') && (inside || outside) &&
-        joinsTwoSpans(inside ? inner : selected, marker[0], holds, inside)) {
+        (endsInBold || joinsTwoSpans(inside ? inner : selected, marker[0], holds, inside))) {
       const start = inside ? from : from - m;
       const end = inside ? to : to + m;
       return { from: start, to: end, insert: alternate + text.slice(start, end) + alternate, anchor: start + m, head: end + m };

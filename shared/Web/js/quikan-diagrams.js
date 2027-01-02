@@ -52,8 +52,10 @@
     // A diagram that loads a picture which never arrives would otherwise hold the reading
     // position, the next diagrams and the print queue for good.
     const DRAW_STALL_SECONDS = 10;
-    // For the rest of a page where one has stalled. The Windows export waits 30 seconds in all.
+    // For the rest of a page where one has stalled. The Windows export waits 30 seconds in all,
+    // so a page has only so many; what is left then stays as source.
     const NEXT_STALL_SECONDS = 2;
+    const MAX_STALLS = 5;
 
     // Resolves to true once no diagram of these has been started for that long, or for a second
     // when their page is gone.
@@ -108,7 +110,7 @@
 
     // Draws the page's new diagrams and keeps the reading position until they are in. earlierRun
     // is the draw the last render left under way (or null).
-    function drawDiagrams(contentEl, earlierRun, stallSeconds = DRAW_STALL_SECONDS) {
+    function drawDiagrams(contentEl, earlierRun, stalls = 0) {
         // Without diagrams the page has its final height and the hold ends on the way out.
         // Reused diagrams carry data-processed, so only undrawn ones need work.
         const targets = Array.prototype.filter.call(contentEl.querySelectorAll('.mermaid'), isUndrawn);
@@ -155,7 +157,7 @@
                     }
                 }
             })();
-            return Promise.race([drawing, stalled(current, stallSeconds)]).then(function (isStalled) {
+            return Promise.race([drawing, stalled(current, stalls === 0 ? DRAW_STALL_SECONDS : NEXT_STALL_SECONDS)]).then(function (isStalled) {
                 measured.forEach(function (block) { block.classList.remove('quikan-measured'); });
                 if (!isStalled) { return; }
                 gaveUp = true;
@@ -163,9 +165,9 @@
                 // A fresh copy of the library has its own.
                 mermaidLoading = null;
                 window.mermaid = null;
-                if (S.diagramsRun === run) {
+                if (S.diagramsRun === run && stalls + 1 < MAX_STALLS) {
                     S.diagramsRun = null;
-                    drawDiagrams(contentEl, null, NEXT_STALL_SECONDS);
+                    drawDiagrams(contentEl, null, stalls + 1);
                 }
             });
         }).then(diagramsDone, function (e) {

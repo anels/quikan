@@ -283,10 +283,14 @@ module.exports = async function () {
     }
   });
 
+  // Counts the waits of a second, which then take a hundredth.
+  const FASTER_SECONDS = `const later = window.setTimeout.bind(window); window.__seconds = 0;
+    window.setTimeout = (f, ms) => { if (ms === 1000) { window.__seconds += 1; } return later(f, ms / 100); };`;
+
   await test('a diagram that never finishes stops no other, on its page or the next', async () => {
     const { w } = await freshPage({ fakeMermaid: true });
     fakeLayout(w);
-    w.eval('const later = window.setTimeout.bind(window); window.setTimeout = (f, ms) => later(f, ms / 100);');
+    w.eval(FASTER_SECONDS);
     const drawn = () => [...w.document.querySelectorAll('.mermaid')].map(el => el.querySelector('svg') !== null);
     const content = w.document.getElementById('content');
     const released = () => content.style.minHeight === '' && content.style.overflowAnchor === '';
@@ -306,9 +310,11 @@ module.exports = async function () {
     await render(w, fence('HANGS') + '\n' + fence('B') + '\n' + paragraphs(40));
     await waitFor(() => w.__pictureCame, 'the second document to wait');
     const before = w.__pictureCame;
+    w.__seconds = 0;
     w.Quikan.newDocument();
     await render(w, 'Three\n\n' + fence('C'));
     await waitFor(() => String(drawn()) === 'true' && released(), 'the diagram of the next document');
+    assert.ok(w.__seconds <= 3, 'the next document waited ' + w.__seconds + ' seconds');
     const svg = w.document.querySelector('.mermaid').firstChild;
     before();
     await quietPeriod(50);
@@ -329,12 +335,22 @@ module.exports = async function () {
 
   await test('several diagrams that never finish do not each take the full wait of an export', async () => {
     const { w } = await freshPage({ fakeMermaid: true });
-    w.eval(`const later = window.setTimeout.bind(window); window.__seconds = 0;
-      window.setTimeout = (f, ms) => { if (ms === 1000) { window.__seconds += 1; } return later(f, ms / 100); };`);
-    await render(w, [1, 2, 3, 4].map(n => fence('HANGS ' + n)).join('\n'));
+    w.eval(FASTER_SECONDS);
+    await render(w, Array.from({ length: 14 }, (_, n) => n).map(n => fence('HANGS ' + n)).join('\n'));
     await w.eval('Quikan.whenDrawn()');
     // The Windows export gives up after 30.
     assert.ok(w.__seconds < 25, w.__seconds + ' seconds');
+  });
+
+  await test('slow diagrams that go on being drawn are not given up', async () => {
+    const { w } = await freshPage({ fakeMermaid: true });
+    // Only the seconds are faster: each diagram takes about five of them.
+    w.eval(FASTER_SECONDS.replace('ms / 100', 'ms === 1000 ? 10 : ms'));
+    await render(w, Array.from({ length: 6 }, (_, n) => fence('S' + n)).join('\n'));
+    const library = await waitFor(() => w.mermaid, 'the library');
+    await w.eval('Quikan.whenDrawn()');
+    assert.strictEqual(w.document.querySelectorAll('.mermaid svg').length, 6);
+    assert.strictEqual(w.mermaid, library, 'the library was loaded again');
   });
 
   await test('another document that draws nothing does not leave the previous one on screen', async () => {
