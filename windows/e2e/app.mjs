@@ -485,6 +485,7 @@ try {
     await preview(`[...document.querySelectorAll('#content p')].find((p) => p.textContent.startsWith('L${asked} ')).scrollIntoView()`);
     await sleep(500);
     const read = await readLine();
+    await send('Emulation.setCPUThrottlingRate', { rate: 4 });
     // Busy from the next task on, so that the preview's line arrives before the editor has measured its lines, as on a slow machine.
     await main(`new Promise((done) => {
       const next = new MessageChannel();
@@ -494,9 +495,9 @@ try {
     })`);
     await sleep(600);
     shown.push([asked, read, await editorLine()]);
+    await send('Emulation.setCPUThrottlingRate', { rate: 1 });
   }
-  // Two lines of slack: there is a blank line between paragraphs.
-  check('the editor opens at the line being read', shown.every(([, read, line]) => Math.abs(line - read) <= 2), JSON.stringify(shown));
+  check('the editor opens at the line being read', shown.every(([, read, line]) => line === read), JSON.stringify(shown));
   console.log('asked, read, editor', JSON.stringify(shown));
 
   // From the preview, where the reader's focus is: the shim must pass the key on.
