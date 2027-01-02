@@ -166,13 +166,34 @@ final class WindowCommandTests: XCTestCase {
         try await waitUntil { session.renderer.search.status?.total == 3 }
         let web = try XCTUnwrap(session.renderer.webView)
         if session.renderer.search.status?.total != 3 {
-            // Times out on macOS 15 only, and the reason is not known yet.
-            let page = try await web.evaluateJavaScript("""
-                JSON.stringify([document.querySelectorAll('mark').length, document.getElementById('content').textContent,
-                    document.visibilityState, Quikan.search('Tripod', false)])
-                """)
-            let search = session.renderer.search
-            XCTFail("reported \(reported), query \(search.query), pending \(search.pendingQuery ?? "none"), page \(page)")
+            // macOS 15 only: WebKit finds two of the three. Which patterns does that touch?
+            let page = try await web.evaluateJavaScript(#"""
+                (() => {
+                    const wrong = [];
+                    const look = (name, source, flags, text, word) => {
+                        const want = [], got = [], pattern = new RegExp(source, flags);
+                        for (let i = text.indexOf(word); i >= 0; i = text.indexOf(word, i + 1)) { want.push(i); }
+                        for (let m; (m = pattern.exec(text)) !== null;) { got.push(m.index); }
+                        if (String(got) !== String(want)) { wrong.push([name, flags, text, String(want), String(got)].join(' | ')); }
+                    };
+                    let count = 0;
+                    for (const text of ['📷 Tripod Tripod Tripod', '📷 Tripod', 'Tripod Tripod Tripod', 'Tripod 📷 Tripod Tripod',
+                        '📷Tripod Tripod', '📷📷 Tripod Tripod', 'é Tripod Tripod', '快 Tripod Tripod Tripod',
+                        '📷 Tripod Tripod Tripod\n', '\u0000📷 Tripod Tripod Tripod\n\u0000']) {
+                        for (const flags of ['gi', 'gu', 'giu', 'giv']) {
+                            for (const [name, source] of [['plain', 'Tripod'], ['class', '[Tt]ripod'], ['group', '(?:Tripod)'],
+                                ['ahead', '(?=T)Tripod'], ['behind', '(?<!x)Tripod'],
+                                ['abbreviation', '(?<![\\p{L}\\p{N}_])Tripod(?![\\p{L}\\p{N}_])']]) {
+                                if (name === 'abbreviation' && flags === 'gi') { continue; }
+                                count += 1;
+                                look(name, source, flags, text, 'Tripod');
+                            }
+                        }
+                    }
+                    return JSON.stringify([count, navigator.userAgent, wrong]);
+                })()
+                """#)
+            XCTFail("reported \(reported), patterns that missed a match: \(page)")
         }
         let marked = try await web.evaluateJavaScript("document.querySelectorAll('mark.quikan-search-current').length")
         XCTAssertEqual(marked as? Int, 0, "a passive preview must not select a different occurrence")
