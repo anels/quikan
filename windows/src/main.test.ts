@@ -30,7 +30,7 @@ describe('start-up', () => {
   it('sends each preview setting once, after the base URL', async () => {
     await boot();
     const calls = sent.map(({ call }) => call);
-    const settingCalls = ['setFontSize', 'setFonts', 'setPageWidth', 'setMathOptions', 'setFrontMatterShown', 'setUILanguage', 'setTheme'];
+    const settingCalls = ['setFontSize', 'setFonts', 'setPageWidth', 'setReadingStyle', 'setMathOptions', 'setFrontMatterShown', 'setUILanguage', 'setTheme'];
     for (const call of settingCalls) {
       expect(calls.filter((sent) => sent === call), call).toHaveLength(1);
     }

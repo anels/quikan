@@ -22,6 +22,7 @@ function rows(): Row[] {
     ...getRecentFiles().map(({ id, name, folder }): Row =>
       ({ title: 'openRecent', suffix: ': ' + name, hint: folder, run: () => void openRecentFile(id) })),
     ...getRecentFolders().map(({ id, name }): Row => ({ title: 'openRecentFolder', suffix: ': ' + name, run: () => void openRecentFolder(id) })),
+    { title: 'useSettingsTheme', run: () => chooseTheme(null) },
     { title: 'followSystemAppearance', run: () => chooseTheme('system') },
     ...themes.map(({ id, name }): Row => ({ title: 'theme', suffix: ': ' + name, run: () => chooseTheme(id) })),
   ];

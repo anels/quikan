@@ -350,8 +350,8 @@ main { flex: 1; display: flex; min-height: 0; }
 /* Shares in flex-grow, so that either one fills the area when it is alone. */
 #editor { display: none; flex: var(--editor-share, 45) 1 0; min-width: min(200px, 40%); }
 .editing #editor { display: block; }
-#editor .cm-editor { height: 100%; font-size: var(--font-size, 16px); }
-#editor .cm-scroller { font-family: Consolas, 'Cascadia Mono', 'Microsoft YaHei UI', monospace; }
+#editor .cm-editor { height: 100%; font-size: var(--editor-size, var(--font-size, 16px)); }
+#editor .cm-scroller { font-family: var(--editor-font, monospace); }
 #preview { flex: calc(100 - var(--editor-share, 45)) 1 0; min-width: min(200px, 40%); border: 0; background: var(--page); }
 /* Out of sight, but laid out: diagrams measure their text as they are drawn. */
 #preview[hidden] { display: block !important; position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
@@ -425,14 +425,20 @@ dialog {
   color: var(--fg);
   box-shadow: 0 24px 70px rgba(0, 0, 0, .35);
 }
-#confirm, #rename { width: 360px; }
-#confirm form, #rename form { padding: 16px; }
+#confirm, #rename, #confirmClearPositions { width: 360px; }
+#confirm form, #rename form, #confirmClearPositions form { padding: 16px; }
 #confirm p { margin: 0 0 12px; }
 #confirmFile { font-weight: 600; overflow-wrap: anywhere; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Held by its top edge: centered, the tab row would move with each pane's height. */
-#settings { width: min(520px, 92vw); margin-top: 10vh; max-height: 85vh; }
+#settings { width: min(620px, 94vw); margin-top: 6vh; }
+#settings > div { display: flex; flex-direction: column; max-height: 88vh; }
+#settings footer { padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#settings [role="tablist"] { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+#settings .field select { max-width: 55%; }
+#settings .field > span:first-child { overflow-wrap: anywhere; }
+#settings .field input[type="range"] { min-width: 60px; max-width: 45%; }
 .settings-header {
   display: flex;
   align-items: center;
@@ -441,10 +447,10 @@ dialog {
   background: var(--bar);
   border-bottom: 1px solid var(--line);
 }
-.settings-tab { padding: 6px 12px; }
+.settings-tab { padding: 6px 9px; }
+.settings-tab:hover { background: var(--hover); }
 .settings-tab.active { background: var(--page); box-shadow: 0 0 0 1px var(--line); }
-.settings-header .spacer { flex: 1; }
-.settings-pane { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.settings-pane { overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .field { display: flex; align-items: center; gap: 10px; }
 .field > span:first-child { flex: 1; }
 .field select, .field input {

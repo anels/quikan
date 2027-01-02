@@ -3,7 +3,7 @@ import { redraw } from './documents';
 import { codeFallback, fontStack, sansFallback } from './fonts';
 import { t } from './i18n';
 import { editor, preview } from './panes';
-import { currentTheme, settings } from './settings';
+import { currentTheme, settings, setWindowTheme } from './settings';
 
 // Each apply* updates the shell and sends the setting to the preview. The
 // show* parts are the shell's half alone, for start-up: the preview's 'ready'
@@ -25,8 +25,8 @@ export function applyTheme() {
   redraw();
 }
 
-export function chooseTheme(id: string) {
-  settings.theme = id;
+export function chooseTheme(id: string | null) {
+  setWindowTheme(id);
   applyTheme();
 }
 
@@ -62,6 +62,18 @@ export function applyFonts() {
 /** The reading column's width; null lets it use the whole window. */
 export function applyPageWidth() {
   preview.call('setPageWidth', settings.pageWidthUnlimited ? null : settings.pageWidth);
+}
+
+export function applyReadingStyle() {
+  const { readingLineHeight: lineHeight, paragraphSpacing, wrapCodeBlocks } = settings;
+  preview.call('setReadingStyle', { lineHeight, paragraphSpacing, wrapCodeBlocks });
+}
+
+export function applyEditorStyle() {
+  const { editorFont, editorFontSize, editorWordWrap } = settings;
+  $('editor').style.setProperty('--editor-font', fontStack(editorFont, "Consolas, 'Cascadia Mono', 'Microsoft YaHei UI', monospace"));
+  $('editor').style.setProperty('--editor-size', editorFontSize ? editorFontSize + 'px' : '');
+  editor.setWordWrap(editorWordWrap);
 }
 
 export function applyMathOptions() {

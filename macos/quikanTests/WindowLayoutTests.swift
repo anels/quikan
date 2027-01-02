@@ -83,6 +83,25 @@ final class WindowLayoutTests: XCTestCase {
         }
     }
 
+    func testAppearanceSettingsScrollToTheLastControlOnShortDisplays() throws {
+        let defaults = try makeDefaults()
+        defaults.set("appearance", forKey: "settingsTab")
+        let view = NSHostingView(rootView: PreferencesView().defaultAppStorage(defaults))
+        let window = NSWindow(contentViewController: NSViewController())
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        window.setContentSize(view.fittingSize)
+        window.orderFront(nil)
+        defer { window.close() }
+        let scroll = try waitFor { self.scrollView(in: view) }
+        let document = try XCTUnwrap(scroll.documentView)
+        window.layoutIfNeeded()
+        XCTAssertGreaterThan(document.frame.height, 0)
+        XCTAssertLessThanOrEqual(scroll.contentSize.height, 521)
+        document.scrollToVisible(NSRect(x: 0, y: document.frame.height - 1, width: 1, height: 1))
+        XCTAssertGreaterThanOrEqual(document.visibleRect.maxY + 1, document.frame.height)
+    }
+
     func testMarkdownSettingsFitBelowToolbar() throws {
         let defaults = UserDefaults.standard
         let saved = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -97,7 +116,7 @@ final class WindowLayoutTests: XCTestCase {
         defer { host.close() }
         let window = try waitFor { NSApp.windows.first { $0.isVisible && $0.toolbarStyle == .preference } }
         defer { window.close() }
-        XCTAssertEqual(window.title, String(localized: "Markdown"))
+        XCTAssertEqual(window.title, String(localized: "Markdown & Export"))
         window.layoutIfNeeded()
         let content = try XCTUnwrap(window.contentView)
         let scroll = try XCTUnwrap(scrollView(in: content))
@@ -136,6 +155,29 @@ final class DigitKeyNavigatorTests: XCTestCase {
             styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         return window
+    }
+
+    func testDigitsJumpOnlyToHeadingsWithinTheConfiguredDepth() throws {
+        let previous = DocumentSession.defaults
+        DocumentSession.defaults = try makeDefaults()
+        defer { DocumentSession.defaults = previous }
+        let window = makeWindow()
+        let sidebar = SidebarViewModel()
+        sidebar.tocItems = [
+            TOCItem(level: 3, title: "Detail", anchor: "detail"),
+            TOCItem(level: 1, title: "Chapter", anchor: "chapter")
+        ]
+        let renderer = RenderViewModel(settings: DocumentSession.defaults)
+        let bridge = RecordingRendererBridge()
+        renderer.bridge = bridge
+        renderer.rendererDidLoad()
+        DigitKeyNavigator.shared.activate(window: window, sidebarVM: sidebar, renderVM: renderer) { true }
+        defer { DigitKeyNavigator.shared.deactivate(window: window) }
+        XCTAssertNil(DigitKeyNavigator.shared.handle(try digit(in: window), keyWindow: window))
+        XCTAssertEqual(bridge.commands.last, .scrollToAnchor("detail"))
+        DocumentSession.defaults.set(2, forKey: "outlineMaxLevel")
+        XCTAssertNil(DigitKeyNavigator.shared.handle(try digit(in: window), keyWindow: window))
+        XCTAssertEqual(bridge.commands.last, .scrollToAnchor("chapter"))
     }
 
     func test_digitsPassThroughWhenTheSidebarIsHidden() throws {

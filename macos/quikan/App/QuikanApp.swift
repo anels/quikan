@@ -123,6 +123,9 @@ struct QuikanApp: App {
 
 
 extension Notification.Name {
+    static let readingStyleChanged = Notification.Name("Quikan.readingStyleChanged")
+    static let syncScrollingChanged = Notification.Name("Quikan.syncScrollingChanged")
+    static let readingSavesCancelled = Notification.Name("Quikan.readingSavesCancelled")
     static let pdfPageSizeChanged = Notification.Name("Quikan.pdfPageSizeChanged")
     static let previewPageWidthChanged = Notification.Name("Quikan.previewPageWidthChanged")
     static let previewFontsChanged = Notification.Name("Quikan.previewFontsChanged")

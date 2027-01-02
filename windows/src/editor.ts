@@ -17,6 +17,8 @@ type Format = (text: string, from: number, to: number) => Edit;
 
 export class Editor {
   private readonly view: EditorView;
+  private readonly wrapping = new Compartment();
+  private wordWrap = true;
   private readonly dark = new Compartment();
   private readonly access = new Compartment();
   private readonly searchHighlights = new Compartment();
@@ -36,7 +38,7 @@ export class Editor {
       return true;
     };
     this.extensions = [
-      history(), drawSelection(), EditorState.phrases.of(editorPhrases()), markdown(), EditorView.lineWrapping,
+      history(), drawSelection(), EditorState.phrases.of(editorPhrases()), markdown(), this.wrapping.of(EditorView.lineWrapping),
       syntaxHighlighting(classHighlighter),
       this.dark.of(EditorView.darkTheme.of(false)),
       this.access.of(EditorState.readOnly.of(false)),
@@ -107,6 +109,8 @@ export class Editor {
     this.found = null;
     this.view.setState(EditorState.create({ doc: text, extensions: this.extensions }));
     this.setDark(this.isDark);
+    if (!this.wordWrap) this.setWordWrap(false);
+    this.view.scrollDOM.scrollLeft = 0;
     this.muteScrollUntil = performance.now() + 200;
     this.view.scrollDOM.scrollTop = 0;
   }
@@ -132,6 +136,11 @@ export class Editor {
 
   get locked(): boolean {
     return this.view.state.readOnly;
+  }
+
+  setWordWrap(enabled: boolean): void {
+    this.wordWrap = enabled;
+    this.view.dispatch({ effects: this.wrapping.reconfigure(enabled ? EditorView.lineWrapping : []) });
   }
 
   setDark(isDark: boolean): void {

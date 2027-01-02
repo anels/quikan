@@ -7,6 +7,7 @@
 
     const SAVE_DELAY = 250;
     let saveTimer = null;
+    let cleared = false;
 
     // The nth of the only anchor of a reader in the front matter above the text. No block has as
     // many nodes. Its ratio is how much of the way to the text the reader has gone.
@@ -51,7 +52,17 @@
         return { anchors: anchors, ratio: pageRatio() };
     }
 
+    // A document switch can also capture a place, even when no timer is pending.
+    function cancelReadingSave() {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        cleared = true;
+    }
+
     function scheduleSave() {
+        // Restoring a layout anchor is not a new reading position. Reader input ends the mute.
+        if (cleared && P.scrollSyncMuted()) { return; }
+        cleared = false;
         if (saveTimer !== null) { clearTimeout(saveTimer); }
         saveTimer = setTimeout(save, SAVE_DELAY);
     }
@@ -157,11 +168,13 @@
     function takeOutgoingReadingPlace(capture) {
         clearTimeout(saveTimer);
         saveTimer = null;
-        return capture ? leavingPlace() : null;
+        const place = capture && !cleared ? leavingPlace() : null;
+        cleared = false;
+        return place;
     }
 
     Object.assign(P, {
-        leavingPlace, reportJump, restoreReadingPosition, returnToPlace, takeOutgoingReadingPlace
+        cancelReadingSave, leavingPlace, reportJump, restoreReadingPosition, returnToPlace, takeOutgoingReadingPlace
     });
 
 })();

@@ -92,7 +92,9 @@ quikan remembers your place locally for up to 200 files. Reopen a file at the sa
 
 In [Settings > Appearance](docs/appearance.png), set **Maximum Page Width** on Mac or **Page Width** on Windows. The range is 480 to 1400 px and the default is 760 px. Turn on **Unlimited** for a wide diagram. Turn it off to restore the previous width.
 
-On Mac, open a note and choose **Adjust Beside Document** in Appearance to try settings against the page. These changes apply to all documents. **Revert Appearance** undoes your adjustments. To change just one window, pick a theme from its toolbar. On Windows, **Revert Appearance** undoes what you changed since you opened Settings.
+On Mac, open a note and choose **Adjust Beside Document** in Appearance to try settings against the page. These changes apply to all documents. **Revert Appearance** undoes your adjustments. On Windows, **Revert Appearance** undoes what you changed since you opened Settings. On either platform, pick a theme in the toolbar or command palette to change just that window. **Use Settings Theme** returns to your default.
+
+In **General**, choose whether to open documents for reading, for editing or in the last mode you used. In **Reading**, adjust paragraph spacing and line height, wrap long code blocks, limit the outline depth and manage saved reading positions. In **Editor**, set a separate font and size, wrap source lines or turn off synchronized scrolling. Choose PDF paper size in **Markdown & Export**.
 
 ### Keep your edits
 
@@ -109,7 +111,7 @@ To keep both versions, keep your edits and use **Save As** with a different name
 
 When you reopen a file, a line beside a block marks new or edited text. A dash marks a deletion. Use **F7** and **Shift+F7** to move between changes. Once every change has been on screen, the file counts as read. Choose **Mark as Read** in the command palette to clear the marks immediately.
 
-quikan keeps up to 200 reading snapshots on this PC, replacing the oldest first. A version over 2 MiB of text clears the previous snapshot for that file. Turn tracking off in **Settings > General** to delete the snapshots.
+quikan keeps up to 200 reading snapshots on this PC, replacing the oldest first. A version over 2 MiB of text clears the previous snapshot for that file. Turn tracking off in **Settings > Reading** to delete the snapshots.
 
 ### Share a copy
 
@@ -140,7 +142,7 @@ On Mac, **⇧⌘S** duplicates the document. To add a link, select text in the e
 
 ## Markdown examples
 
-Put `[TOC]` in its own paragraph for a table of contents. Try `==check focus==` for a highlight or `[[Night sky#Star trails]]` for a link to a nearby note. Use a `mermaid` fence for diagrams and `$t = 300 / f$` for inline math. Enable LaTeX bracket delimiters, or a table of the front matter, in **Settings > Markdown**.
+Put `[TOC]` in its own paragraph for a table of contents. Try `==check focus==` for a highlight or `[[Night sky#Star trails]]` for a link to a nearby note. Use a `mermaid` fence for diagrams and `$t = 300 / f$` for inline math. Enable LaTeX bracket delimiters, or a table of the front matter, in **Settings > Markdown & Export**.
 
 Point at a heading in the preview and click the arrow on its left to fold the section.
 

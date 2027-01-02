@@ -200,19 +200,22 @@
     </form>
   </dialog>
 
-  <dialog id="settings">
+  <dialog id="settings" aria-labelledby="menuSettings">
     <div>
       <header class="settings-header">
-        <button class="settings-tab" data-tab="general" data-i18n="general"></button>
-        <button class="settings-tab" data-tab="appearance" data-i18n="appearance"></button>
-        <button class="settings-tab" data-tab="markdown" data-i18n="markdown"></button>
-        <span class="spacer"></span>
+        <div role="tablist" aria-labelledby="menuSettings">
+          <button id="tab-general" class="settings-tab" role="tab" aria-controls="settings-general" data-tab="general" data-i18n="general"></button>
+          <button id="tab-appearance" class="settings-tab" role="tab" aria-controls="settings-appearance" data-tab="appearance" data-i18n="appearance"></button>
+          <button id="tab-reading" class="settings-tab" role="tab" aria-controls="settings-reading" data-tab="reading" data-i18n="reading"></button>
+          <button id="tab-editor" class="settings-tab" role="tab" aria-controls="settings-editor" data-tab="editor" data-i18n="editor"></button>
+          <button id="tab-markdown" class="settings-tab" role="tab" aria-controls="settings-markdown" data-tab="markdown" data-i18n="markdownExport"></button>
+        </div>
         <button id="settingsClose" class="icon-button" data-i18n-title="done">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>
         </button>
       </header>
 
-      <section id="settings-general" class="settings-pane">
+      <section id="settings-general" role="tabpanel" aria-labelledby="tab-general" class="settings-pane">
         <label class="field">
           <span data-i18n="language"></span>
           <select id="setLanguage">
@@ -228,22 +231,20 @@
         </label>
         <p class="note" data-i18n="restartNote"></p>
         <label class="check"><input id="setAutoReload" type="checkbox"><span data-i18n="autoReload"></span></label>
-        <label class="check"><input id="setTrackChanges" type="checkbox"><span data-i18n="trackChanges"></span></label>
-        <p class="note" data-i18n="trackChangesNote"></p>
-        <label class="check"><input id="setReopenLast" type="checkbox"><span data-i18n="reopenLast"></span></label>
         <label class="field">
-          <span data-i18n="paperSize"></span>
-          <select id="setPaper">
-            <option value="" data-i18n="system"></option>
-            <option value="a4">A4</option>
-            <option value="letter">Letter</option>
-            <option value="a3">A3</option>
+          <span data-i18n="openMode"></span>
+          <select id="setOpenMode">
+            <option value="reading" data-i18n="readingMode"></option>
+            <option value="editor" data-i18n="editingMode"></option>
+            <option value="last" data-i18n="lastMode"></option>
           </select>
         </label>
+        <label class="check"><input id="setReopenLast" type="checkbox"><span data-i18n="reopenLast"></span></label>
         <button id="defaultApps" data-i18n="defaultApps"></button>
       </section>
 
-      <section id="settings-appearance" class="settings-pane" hidden>
+      <section id="settings-appearance" role="tabpanel" aria-labelledby="tab-appearance" class="settings-pane" hidden>
+        <p id="windowThemeNote" class="note" data-i18n="windowThemeNote" hidden></p>
         <label class="check"><input id="setFollowSystem" type="checkbox"><span data-i18n="followSystemAppearance"></span></label>
         <div id="lightDark">
           <label class="field"><span data-i18n="lightTheme"></span><select id="setLightTheme"></select></label>
@@ -277,18 +278,90 @@
             <select id="setCodeFont"></select>
           </label>
         </div>
+      </section>
+
+      <section id="settings-reading" role="tabpanel" aria-labelledby="tab-reading" class="settings-pane" hidden>
+        <label class="field">
+          <span data-i18n="lineHeight"></span>
+          <input id="setReadingLineHeight" type="range" min="1.4" max="2" step="0.1">
+          <span id="setReadingLineHeightValue" class="mono"></span>
+        </label>
+        <label class="field">
+          <span data-i18n="paragraphSpacing"></span>
+          <select id="setParagraphSpacing">
+            <option value="compact" data-i18n="compactSpacing"></option>
+            <option value="normal" data-i18n="normalSpacing"></option>
+            <option value="relaxed" data-i18n="relaxedSpacing"></option>
+          </select>
+        </label>
+        <label class="check"><input id="setWrapCodeBlocks" type="checkbox"><span data-i18n="wrapCodeBlocks"></span></label>
+        <label class="field">
+          <span data-i18n="outlineMaxLevel"></span>
+          <select id="setOutlineMaxLevel">
+            <option value="1">H1</option>
+            <option value="2">H2</option>
+            <option value="3">H3</option>
+            <option value="4">H4</option>
+            <option value="5">H5</option>
+            <option value="6">H6</option>
+          </select>
+        </label>
+        <label class="check"><input id="setTrackChanges" type="checkbox"><span data-i18n="trackChanges"></span></label>
+        <p class="note" data-i18n="trackChangesNote"></p>
+        <label class="check"><input id="setRememberReadingPosition" type="checkbox" aria-describedby="readingPositionNote"><span data-i18n="rememberReadingPosition"></span></label>
+        <p class="note" id="readingPositionNote" data-i18n="readingPositionNote"></p>
         <div class="dialog-actions">
-          <button id="revertAppearance" data-i18n="revertAppearance"></button>
+          <button id="clearReadingPositions" data-i18n="clearReadingPositions"></button>
         </div>
       </section>
 
-      <section id="settings-markdown" class="settings-pane" hidden>
+      <section id="settings-editor" role="tabpanel" aria-labelledby="tab-editor" class="settings-pane" hidden>
+        <label class="field">
+          <span data-i18n="editorFont"></span>
+          <select id="setEditorFont"></select>
+        </label>
+        <label class="check"><input id="setFollowReadingSize" type="checkbox"><span data-i18n="followReadingSize"></span></label>
+        <label class="field">
+          <span data-i18n="fontSize"></span>
+          <input id="setEditorFontSize" type="range" min="10" max="32" step="1">
+          <span id="setEditorFontSizeValue" class="mono"></span>
+        </label>
+        <label class="check"><input id="setEditorWordWrap" type="checkbox"><span data-i18n="editorWordWrap"></span></label>
+        <label class="check"><input id="setSyncScrolling" type="checkbox"><span data-i18n="syncScrolling"></span></label>
+      </section>
+
+      <section id="settings-markdown" role="tabpanel" aria-labelledby="tab-markdown" class="settings-pane" hidden>
         <label class="check"><input id="setMathBrackets" type="checkbox"><span data-i18n="mathBrackets"></span></label>
         <p class="note" data-i18n="mathBracketsNote"></p>
         <label class="check"><input id="setFrontMatter" type="checkbox"><span data-i18n="frontMatter"></span></label>
         <p class="note" data-i18n="frontMatterNote"></p>
+        <label class="field">
+          <span data-i18n="paperSize"></span>
+          <select id="setPaper">
+            <option value="" data-i18n="system"></option>
+            <option value="a4">A4</option>
+            <option value="letter">Letter</option>
+            <option value="a3">A3</option>
+          </select>
+        </label>
       </section>
+      <footer class="dialog-actions">
+        <button id="revertAppearance" data-i18n="revertAppearance" hidden></button>
+        <button id="restoreDefaults" data-i18n="restoreDefaults"></button>
+      </footer>
     </div>
+  </dialog>
+
+  <dialog id="confirmClearPositions" aria-labelledby="clearPositionsTitle" aria-describedby="clearPositionsNote">
+    <form method="dialog">
+      <strong id="clearPositionsTitle" data-i18n="clearPositionsTitle"></strong>
+      <p id="clearPositionsNote" data-i18n="clearPositionsNote"></p>
+      <div id="clearPositionsError" role="alert"></div>
+      <div class="dialog-actions">
+        <button value="cancel" data-i18n="cancel" autofocus></button>
+        <button id="confirmClear" type="button" data-i18n="clearPositions"></button>
+      </div>
+    </form>
   </dialog>
 
   <div id="paletteOverlay" class="overlay" hidden>

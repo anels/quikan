@@ -38,6 +38,18 @@ enum DocumentCommand: Equatable {
     case selectTheme(MarkdownTheme?)
 }
 
+enum OpenMode: String {
+    case reading, editor, last
+
+    static func opensEditor(in defaults: UserDefaults) -> Bool {
+        switch OpenMode(rawValue: defaults.string(forKey: "openMode") ?? "") ?? .last {
+        case .reading: false
+        case .editor: true
+        case .last: defaults.bool(forKey: "isEditorMode")
+        }
+    }
+}
+
 struct SearchBarState {
     var isVisible = false
     var text = ""
@@ -65,7 +77,7 @@ final class DocumentSession: ObservableObject {
     /// Editor mode is per-window state. Making a new document must not change
     /// how other windows display. Only the last switched state is saved, as
     /// the initial value for the next window.
-    @Published private(set) var isEditorMode = DocumentSession.defaults.bool(forKey: editorModeKey) {
+    @Published private(set) var isEditorMode = OpenMode.opensEditor(in: DocumentSession.defaults) {
         didSet {
             if !isEditorMode, search.target == .editor { search.target = .preview }
         }
@@ -129,12 +141,14 @@ final class DocumentSession: ObservableObject {
         }
     }
 
-    private static let editorModeKey = "isEditorMode"
     private static let sessions = NSHashTable<DocumentSession>.weakObjects()
     private var changes: AnyCancellable?
     private var folderChanges: Set<AnyCancellable> = []
 
     init() {
+        document.onFileOpened = { [weak self] in
+            self?.isEditorMode = OpenMode.opensEditor(in: Self.defaults)
+        }
         // The window's view draws from all of them.
         changes = Publishers.MergeMany(
             document.objectWillChange, sidebar.objectWillChange, renderer.objectWillChange,
@@ -198,7 +212,7 @@ final class DocumentSession: ObservableObject {
         case .move: listingNewName { document.moveFile() }
         case .toggleEditor:
             isEditorMode.toggle()
-            Self.defaults.set(isEditorMode, forKey: Self.editorModeKey)
+            Self.defaults.set(isEditorMode, forKey: "isEditorMode")
         case .toggleSidebar: isSidebarVisible.toggle()
         case .showPalette: palette = .commands
         case .back: renderer.navigateHistory(backward: true)

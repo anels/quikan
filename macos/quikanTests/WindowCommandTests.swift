@@ -86,6 +86,81 @@ final class WindowCommandTests: XCTestCase {
         return received
     }
 
+    func testOpensUnwrappedEditorWithHorizontalScrolling() async throws {
+        DocumentSession.defaults.set("editor", forKey: "openMode")
+        DocumentSession.defaults.set(false, forKey: "editorWordWrap")
+        let text = String(repeating: "source ", count: 300)
+        let (front, _) = try await open(text, isKey: true)
+        let view = try XCTUnwrap(editor(in: front))
+        let scroll = try XCTUnwrap(view.enclosingScrollView)
+        XCTAssertTrue(scroll.hasHorizontalScroller)
+        XCTAssertGreaterThan(view.frame.width, scroll.contentSize.width)
+        XCTAssertEqual(view.string, text)
+    }
+
+    func testOpenModeIsAppliedOnSuccessfulFileOpenOnly() throws {
+        let defaults = DocumentSession.defaults
+        defaults.set(true, forKey: "isEditorMode")
+        let session = DocumentSession()
+        XCTAssertTrue(session.isEditorMode)
+        let folder = try makeTemporaryDirectory()
+        let first = try makeFile("first.md", in: folder)
+        let second = try makeFile("next.md", in: folder)
+        defaults.set("reading", forKey: "openMode")
+        XCTAssertTrue(session.document.load(url: first))
+        XCTAssertFalse(session.isEditorMode)
+        XCTAssertTrue(defaults.bool(forKey: "isEditorMode"))
+
+        defaults.set("editor", forKey: "openMode")
+        session.document.requestReload()
+        XCTAssertFalse(session.isEditorMode)
+        XCTAssertTrue(session.document.replace(with: second))
+        XCTAssertTrue(session.isEditorMode)
+        session.perform(.toggleEditor)
+        XCTAssertFalse(defaults.bool(forKey: "isEditorMode"))
+        defaults.set("last", forKey: "openMode")
+        let next = DocumentSession()
+        XCTAssertFalse(next.isEditorMode)
+        next.startNewDocument()
+        XCTAssertTrue(next.isEditorMode)
+        XCTAssertFalse(defaults.bool(forKey: "isEditorMode"))
+    }
+
+    func testPageDefaultsPreserveLanguagePrivacyAndOtherPanes() {
+        let defaults = DocumentSession.defaults
+        defaults.set("ja", forKey: "appLanguage")
+        defaults.set(false, forKey: "restoreLastFile")
+        defaults.set(false, forKey: "rememberReadingPosition")
+        defaults.set(["keep"], forKey: "readingPositions")
+        defaults.set("editor", forKey: "openMode")
+        defaults.set("relaxed", forKey: "paragraphSpacing")
+        defaults.set(23, forKey: "editorFontSize")
+        defaults.set(20, forKey: "fontSize")
+        defaults.set(true, forKey: "showsFrontMatter")
+        let original = AppearanceSnapshot(defaults)
+
+        PreferencesView.Tab.general.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "openMode"))
+        XCTAssertEqual(defaults.string(forKey: "paragraphSpacing"), "relaxed")
+        PreferencesView.Tab.reading.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "paragraphSpacing"))
+        XCTAssertEqual(defaults.integer(forKey: "editorFontSize"), 23)
+        PreferencesView.Tab.editor.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "editorFontSize"))
+        XCTAssertEqual(defaults.integer(forKey: "fontSize"), 20)
+        PreferencesView.Tab.appearance.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "fontSize"))
+        XCTAssertTrue(defaults.bool(forKey: "showsFrontMatter"))
+        PreferencesView.Tab.markdown.restoreDefaults(in: defaults)
+        XCTAssertNil(defaults.object(forKey: "showsFrontMatter"))
+        original.restore(to: defaults)
+        XCTAssertEqual(defaults.integer(forKey: "fontSize"), 20)
+        XCTAssertEqual(defaults.string(forKey: "appLanguage"), "ja")
+        XCTAssertEqual(defaults.object(forKey: "restoreLastFile") as? Bool, false)
+        XCTAssertEqual(defaults.object(forKey: "rememberReadingPosition") as? Bool, false)
+        XCTAssertEqual(defaults.stringArray(forKey: "readingPositions"), ["keep"])
+    }
+
     func test_toggleEditorMode_reachesOnlyTheKeyWindow() async throws {
         let (front, _) = try await open("# Front", isKey: true)
         let (back, _) = try await open("# Back", isKey: false)
@@ -190,6 +265,8 @@ final class WindowCommandTests: XCTestCase {
         let (front, url) = try await open("# Night\n\n## Star trails\n\nTripod\n\n## Packing list\n\nTripod", isKey: true)
         let session = try XCTUnwrap(DocumentSession.session(showing: XCTUnwrap(url)))
         try await waitUntil { session.sidebar.tocItems.count == 3 }
+        DocumentSession.defaults.set(1, forKey: "outlineMaxLevel")
+        XCTAssertEqual(session.sidebar.outline(through: 1).map(\.title), ["Night"])
         let headings = session.sidebar.tocItems
         XCTAssertTrue(TableOfContentsView.tree(headings, matching: "tripod").isEmpty)
         let filtered = TableOfContentsView.tree(headings, matching: "STAR")

@@ -326,6 +326,30 @@ final class RendererScriptTests: XCTestCase {
         try await waitUntil("scrollY < 150")
     }
 
+    func testClearReadingPositionsPreventsOutgoingRecaptureUntilTheNextScroll() async throws {
+        let defaults = try makeDefaults()
+        defaults.set(1.9, forKey: "readingLineHeight")
+        defaults.set("relaxed", forKey: "paragraphSpacing")
+        defaults.set(true, forKey: "wrapCodeBlocks")
+        let reader = RenderViewModel(settings: defaults)
+        reader.webView = webView
+        let markdown = "# First\n\n" + String(repeating: "Paragraph.\n\n", count: 80)
+        reader.showDocument(markdown, at: URL(fileURLWithPath: "/a.md"))
+        reader.rendererDidLoad()
+        try await waitUntil("document.querySelector('#content h1')?.textContent === 'First'")
+        reader.noteRenderSucceeded(revision: ReadingPosition.revision(of: markdown))
+        try await waitUntil("""
+            document.documentElement.style.getPropertyValue('--reading-line-height') === '1.9'
+            && document.documentElement.dataset.paragraphSpacing === 'relaxed'
+            && document.documentElement.hasAttribute('data-wrap-code')
+            """)
+        _ = try await evaluate("window.scrollTo(0, 600); window.dispatchEvent(new Event('scroll'));")
+        ReadingHistory.clear(in: defaults)
+        reader.startDocument("# Second", at: URL(fileURLWithPath: "/b.md"))
+        try await waitUntil("document.querySelector('#content h1')?.textContent === 'Second'")
+        XCTAssertNil(defaults.array(forKey: "readingPositions"))
+    }
+
     func testSwitchingDocumentsKeepsTheOutgoingReadingPositionInTheNativeBridge() async throws {
         let defaults = try makeDefaults()
         let reader = RenderViewModel(settings: defaults)

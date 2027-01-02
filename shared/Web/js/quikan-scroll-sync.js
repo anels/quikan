@@ -239,10 +239,10 @@
     }
 
     // editorLeads: the editor was open before and sends its own place next.
-    function setScrollSyncEnabled(enabled, editorLeads) {
+    function setScrollSyncEnabled(enabled, editorLeads, tasksEditable = enabled) {
         const wasEnabled = scrollSyncEnabled;
         scrollSyncEnabled = !!enabled;
-        P.setTasksEditable(scrollSyncEnabled);
+        P.setTasksEditable(!!tasksEditable);
         if (!scrollSyncEnabled) { knownScrollY = null; }
         // The editor has just opened, at its top: bring it to the place being read.
         else if (!wasEnabled && !editorLeads && window.scrollY > 0) { reportTopLine(); }

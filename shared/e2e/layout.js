@@ -50,6 +50,42 @@ module.exports = async function () {
     w.eval(`Quikan.setTheme('github-dark', true)`);
   });
 
+  await test('reading style keeps the same paragraph in view and stays out of HTML exports', async () => {
+    const { w } = await freshPage();
+    await render(w, paragraphs(20) + '\n\n```\nlong unbroken code\n```');
+    fakeLayout(w, 'return document.documentElement.hasAttribute("data-wrap-code") ? 140 : 100;');
+    w.scrollTo(0, 310);
+    const root = w.document.documentElement;
+    const code = root.querySelector('pre code');
+    w.Quikan.setReadingStyle({ lineHeight: 1.9, paragraphSpacing: 'compact', wrapCodeBlocks: true });
+    assert.strictEqual(w.scrollY, 434);
+    assert.strictEqual(root.style.getPropertyValue('--reading-line-height'), '1.9');
+    assert.strictEqual(root.dataset.paragraphSpacing, 'compact');
+    assert.strictEqual(code.textContent.trim(), 'long unbroken code');
+    const copy = root.cloneNode(true);
+    w.Quikan.cleanExport(copy);
+    assert.strictEqual(copy.style.getPropertyValue('--reading-line-height'), '');
+    assert.ok(!copy.hasAttribute('data-paragraph-spacing') && !copy.hasAttribute('data-wrap-code'));
+    w.Quikan.setReadingStyle({ lineHeight: 1.6, paragraphSpacing: 'normal', wrapCodeBlocks: false });
+    assert.strictEqual(w.scrollY, 310);
+    assert.strictEqual(root.querySelector('pre code'), code);
+  });
+
+  await test('unwrapping a tall code block keeps the reader in it without reviving a cleared place', async () => {
+    const { w } = await freshPage();
+    await render(w, '```\ncode\n```\n\n' + paragraphs(30));
+    fakeLayout(w, 'return el.querySelector("pre") && document.documentElement.hasAttribute("data-wrap-code") ? 2000 : 100;');
+    const style = { lineHeight: 1.6, paragraphSpacing: 'normal' };
+    w.Quikan.setReadingStyle({ ...style, wrapCodeBlocks: true });
+    w.scrollTo(0, 1200);
+    w.Quikan.cancelReadingSave();
+    w.Quikan.setReadingStyle({ ...style, wrapCodeBlocks: false });
+    assert.strictEqual(w.scrollY, 60);
+    w.dispatchEvent(new w.Event('pagehide'));
+    assert.strictEqual(w.__cap.readingPositionSaved.length, 0);
+    assert.strictEqual(w.Quikan.newDocument(true), null);
+  });
+
   await test('setPageWidth sets the reading column and null restores the full width', async () => {
     const { w } = await freshPage();
     const width = () => w.document.documentElement.style.getPropertyValue('--content-max-width');

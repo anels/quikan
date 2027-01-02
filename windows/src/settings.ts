@@ -25,9 +25,12 @@ const flag = (fallback: boolean): Field<boolean> => ({
   set: (key, value) => localStorage.setItem(key, value ? '1' : '0'),
 });
 
-/** Zero or a non-number reads as `fallback`; `limit` shapes what is written. */
+/** Zero and invalid values use the fallback. Stored numbers are bounded on read and write. */
 const number = (fallback: number, limit: (value: number) => number): Field<number> => ({
-  get: (key) => Number(localStorage.getItem(key)) || fallback,
+  get: (key) => {
+    const value = Number(localStorage.getItem(key));
+    return value && Number.isFinite(value) ? limit(value) : fallback;
+  },
   set: (key, value) => localStorage.setItem(key, String(limit(value))),
 });
 
@@ -46,7 +49,7 @@ function accessors<F extends Record<string, Field<any>>>(fields: F) {
   return out as { [K in keyof F]: ReturnType<F[K]['get']> };
 }
 
-export const settingsTabs = ['general', 'appearance', 'markdown'] as const;
+export const settingsTabs = ['general', 'appearance', 'reading', 'editor', 'markdown'] as const;
 const sidebarTabs = ['outline', 'files', 'search'] as const;
 
 export const settings = accessors({
@@ -57,6 +60,18 @@ export const settings = accessors({
   pageWidth: number(760, (v) => clamp(Math.round(v), 480, 1400)),
   pageWidthUnlimited: flag(false),
   reopenLast: flag(true),
+  openMode: choice(['reading', 'editor', 'last']),
+  lastEditing: flag(false),
+  readingLineHeight: number(1.6, (v) => clamp(Math.round(v * 10) / 10, 1.4, 2)),
+  paragraphSpacing: choice(['normal', 'compact', 'relaxed']),
+  wrapCodeBlocks: flag(false),
+  outlineMaxLevel: number(6, (v) => clamp(Math.round(v), 1, 6)),
+  rememberReadingPosition: flag(true),
+  readingGeneration: text(''),
+  editorFont: text(''),
+  editorFontSize: number(0, (v) => v === 0 ? 0 : clamp(Math.round(v), 10, 32)),
+  editorWordWrap: flag(true),
+  syncScrolling: flag(true),
   sidebar: flag(true),
   sidebarWidth: number(230, (v) => v),
   editorShare: number(45, (v) => v),
@@ -77,9 +92,13 @@ export const settings = accessors({
 
 export const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 
-export function currentTheme() {
-  const id = settings.theme === 'system'
+// The toolbar and command palette override this window only.
+export let windowTheme: string | null = null;
+export function setWindowTheme(id: string | null) { windowTheme = id; }
+
+export function currentTheme(choice = windowTheme ?? settings.theme) {
+  const id = choice === 'system'
     ? (systemDark.matches ? settings.darkTheme : settings.lightTheme)
-    : settings.theme;
+    : choice;
   return themes.find((theme) => theme.id === id) ?? themes[0];
 }

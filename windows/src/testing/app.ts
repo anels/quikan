@@ -134,6 +134,10 @@ function loadPage() {
 
 /** Starts the app up to the point where the preview is ready. Answers set before the call hold. */
 export async function boot() {
+  // jsdom has no Web Locks. Tests can hold a request to control cross-window ordering.
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true, value: { request: async (_name: string, run: () => void) => run() },
+  });
   loadPage();
   backend.answers.renderer_url = () => 'http://quikan-web.localhost/renderer.html';
   await import('../main');

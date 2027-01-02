@@ -15,6 +15,12 @@ export const usablePlace = (place: RestorablePosition): SavedPosition =>
 interface Stored { hash: string; anchors: ReadingAnchor[]; ratio: number; at: number }
 
 const STORE = 'readingPositions';
+// All windows share the same read-modify-write store. A clear must also exclude in-flight saves.
+export async function withReadingPositions(action: () => void) {
+  await navigator.locks.request(STORE, action);
+}
+
+export const clearReadingPositions = () => localStorage.removeItem(STORE);
 const LIMIT = 200;
 
 // A small 32-bit hash (FNV-1a): enough to tell a changed document from an

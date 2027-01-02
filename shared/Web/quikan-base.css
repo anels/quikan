@@ -29,6 +29,17 @@ body {
     text-spacing-trim: trim-start;
 }
 
+/* Reading preferences apply to preview paragraphs and code, independently of print. */
+@media screen {
+    #content p:not(.callout-title) { line-height: var(--reading-line-height, 1.6); }
+    :root[data-paragraph-spacing="compact"] #content p:not(.callout-title) { margin-block: 0.75em; }
+    :root[data-paragraph-spacing="relaxed"] #content p:not(.callout-title) { margin-block: 1.5em; }
+    :root[data-wrap-code] #content .code-block-wrapper pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+}
+
 /* Keeps one or two characters from ending up alone on the last line. */
 p, li {
     text-wrap: pretty;

@@ -59,6 +59,7 @@ struct SidebarView: View {
         ) { anchor in
             renderVM.scrollToAnchor(anchor)
         }
+        .defaultAppStorage(DocumentSession.defaults)
     }
 }
 
@@ -133,7 +134,7 @@ final class DigitKeyNavigator {
     ) {
         guard let window else { return }
         entries[ObjectIdentifier(window)] = Entry(window: window, isOutlineVisible: isOutlineVisible) { [weak sidebarVM, weak renderVM] digit in
-            let items = sidebarVM?.tocItems ?? []
+            let items = sidebarVM?.outline(through: DocumentSession.defaults.integer(forKey: "outlineMaxLevel")) ?? []
             guard items.indices.contains(digit - 1) else { return }
             renderVM?.scrollToAnchor(items[digit - 1].anchor)
         }
